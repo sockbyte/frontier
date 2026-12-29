@@ -1,0 +1,35 @@
+{
+  "name": "Test_Place_1",
+  "globIgnorePaths": ["**/.gitkeep"],
+  "tree": {
+    "$className": "DataModel",
+
+    "ReplicatedStorage": {
+      "$path": "../src/places/Test_Place_1/ReplicatedStorage",
+      "$ignoreUnknownInstances": true
+    },
+
+    "ServerScriptService": {
+      "$path": "../src/places/Test_Place_1/ServerScriptService",
+      "$ignoreUnknownInstances": true,
+
+      "SharedLoader": { "$path": "../src/bootstrap/SharedLoader" }
+    },
+
+    "ServerStorage": {
+      "$path": "../src/places/Test_Place_1/ServerStorage",
+      "$ignoreUnknownInstances": true,
+
+      "SharedDev": { "$path": "../shared.project.json" }
+    },
+
+    "StarterPlayer": {
+      "$ignoreUnknownInstances": true,
+
+      "StarterPlayerScripts": {
+        "$path": "../src/places/Test_Place_1/StarterPlayerScripts",
+        "$ignoreUnknownInstances": true
+      }
+    }
+  }
+}

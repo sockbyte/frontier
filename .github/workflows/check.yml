@@ -1,0 +1,24 @@
+name: Check
+
+on:
+  push:
+    branches: ["**"] # not tags: publish-shared tags commits that were already checked
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: ok-nick/setup-aftman@v0.4.2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install packages
+        run: lune run install
+
+      # Builds every place and the shared module, and type-checks each place
+      # against the shared code (see .lune/check.luau).
+      - name: Check
+        run: lune run check

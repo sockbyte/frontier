@@ -1,0 +1,2 @@
+std = "roblox"
+exclude = ["src/packages/Packet/**", "src/packages/t.luau", "Packages/**", "ServerPackages/**", "DevPackages/**", "src/places/*/ServerStorage/Archive/**"]

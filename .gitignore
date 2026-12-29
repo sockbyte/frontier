@@ -1,0 +1,15 @@
+# Wally packages (restore with `lune run install`)
+/Packages
+/ServerPackages
+/DevPackages
+
+# Generated
+sourcemap.json
+sourcemap.project.json
+/build
+
+# Place files and Studio lock files
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock

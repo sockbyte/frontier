@@ -1,0 +1,20 @@
+[package]
+name = "lithmere/lithmere"
+version = "0.1.0"
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+private = true
+
+[dependencies]
+Component = "sleitnick/component@2.4.8"
+Find = "sleitnick/find@1.0.0"
+Iris = "michael-48/iris@2.3.1"
+Janitor = "howmanysmall/janitor@1.18.3"
+Promise = "howmanysmall/typed-promise@4.0.6" # typed wrapper around evaera/promise@4.0.0
+Replion = "ytrev/replion@2.0.1"
+Signal = "sleitnick/signal@2.0.3"
+Spring = "sleitnick/spring@1.0.0"
+TableUtil = "sleitnick/table-util@1.2.1"
+
+[server-dependencies]
+ProfileStore = "lm-loleris/profilestore@1.0.3"

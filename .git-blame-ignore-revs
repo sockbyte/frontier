@@ -1,0 +1,4 @@
+# Formatting-only commits; hide them in git blame:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# Format the codebase with StyLua
+185267f3972aa31822e54ca226bf65767c4788b1

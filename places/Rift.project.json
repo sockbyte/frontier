@@ -1,0 +1,35 @@
+{
+  "name": "Rift",
+  "globIgnorePaths": ["**/.gitkeep"],
+  "tree": {
+    "$className": "DataModel",
+
+    "ReplicatedStorage": {
+      "$path": "../src/places/Rift/ReplicatedStorage",
+      "$ignoreUnknownInstances": true
+    },
+
+    "ServerScriptService": {
+      "$path": "../src/places/Rift/ServerScriptService",
+      "$ignoreUnknownInstances": true,
+
+      "SharedLoader": { "$path": "../src/bootstrap/SharedLoader" }
+    },
+
+    "ServerStorage": {
+      "$path": "../src/places/Rift/ServerStorage",
+      "$ignoreUnknownInstances": true,
+
+      "SharedDev": { "$path": "../shared.project.json" }
+    },
+
+    "StarterPlayer": {
+      "$ignoreUnknownInstances": true,
+
+      "StarterPlayerScripts": {
+        "$path": "../src/places/Rift/StarterPlayerScripts",
+        "$ignoreUnknownInstances": true
+      }
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "name": "MainModule",
+  "globIgnorePaths": ["**/.gitkeep"],
+  "tree": {
+    "$path": "src/bootstrap/MainModule.luau",
+
+    "ReplicatedStorage": {
+      "$className": "Folder",
+
+      "Packages": {
+        "$path": "Packages",
+        "ConfigurableComponent": { "$path": "src/packages/ConfigurableComponent.luau" },
+        "Core": { "$path": "src/packages/Core.luau" },
+        "Net": { "$path": "src/packages/Net.luau" },
+        "Packet": { "$path": "src/packages/Packet" },
+        "t": { "$path": "src/packages/t.luau" }
+      },
+
+      "Components": { "$path": "src/shared/Components" },
+      "Controllers": { "$path": "src/shared/Controllers" },
+      "LocalScripts": { "$path": "src/shared/LocalScripts" },
+      "Modules": { "$path": "src/shared/Modules" },
+      "Network": { "$path": "src/shared/Network" }
+    },
+
+    "ServerScriptService": {
+      "$className": "Folder",
+
+      "Components": { "$path": "src/server/Components" },
+      "Modules": { "$path": "src/server/Modules" },
+      "Scripts": { "$path": "src/server/Scripts" },
+      "Services": { "$path": "src/server/Services" }
+    },
+
+    "ServerStorage": {
+      "$className": "Folder",
+
+      "Packages": { "$path": "ServerPackages" }
+    }
+  }
+}

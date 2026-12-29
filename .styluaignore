@@ -1,0 +1,10 @@
+Packages/
+ServerPackages/
+DevPackages/
+
+# Third-party code, kept as upstream wrote it (same as selene.toml's excludes)
+src/packages/Packet/
+src/packages/t.luau
+
+# Old code that isn't loaded anywhere
+src/places/*/ServerStorage/Archive/
