@@ -1,23 +1,23 @@
 {
-  "name": "Rift",
+  "name": "Island",
   "globIgnorePaths": ["**/.gitkeep"],
   "tree": {
     "$className": "DataModel",
 
     "ReplicatedStorage": {
-      "$path": "../src/places/Rift/ReplicatedStorage",
+      "$path": "../src/places/Island/ReplicatedStorage",
       "$ignoreUnknownInstances": true
     },
 
     "ServerScriptService": {
-      "$path": "../src/places/Rift/ServerScriptService",
+      "$path": "../src/places/Island/ServerScriptService",
       "$ignoreUnknownInstances": true,
 
       "SharedLoader": { "$path": "../src/bootstrap/SharedLoader" }
     },
 
     "ServerStorage": {
-      "$path": "../src/places/Rift/ServerStorage",
+      "$path": "../src/places/Island/ServerStorage",
       "$ignoreUnknownInstances": true,
 
       "SharedDev": { "$path": "../shared.project.json" }
@@ -27,7 +27,7 @@
       "$ignoreUnknownInstances": true,
 
       "StarterPlayerScripts": {
-        "$path": "../src/places/Rift/StarterPlayerScripts",
+        "$path": "../src/places/Island/StarterPlayerScripts",
         "$ignoreUnknownInstances": true
       }
     }

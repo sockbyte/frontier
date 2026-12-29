@@ -18,7 +18,5 @@ return {
 	-- Places that load the beta channel. Every other place loads stable.
 	-- (Duplicated from src/shared/Modules/PlaceIds.luau, which lives inside the
 	-- shared module and so can't be read before it's loaded.)
-	BetaPlaces = {
-		[93801053180686] = true, -- Dev_Place
-	},
+	BetaPlaces = {} :: { [number]: boolean },
 }
