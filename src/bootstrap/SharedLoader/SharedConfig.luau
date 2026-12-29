@@ -11,8 +11,8 @@ return {
 	-- Model asset IDs of the published shared module, one per channel.
 	-- Create them with: lune run publish-shared create <channel> --group <id> (or --user <id>)
 	Assets = {
-		stable = 0,
-		beta = 0,
+		stable = 114655135003427,
+		beta = 78179330479114,
 	},
 
 	-- Places that load the beta channel. Every other place loads stable.
