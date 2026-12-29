@@ -40,7 +40,7 @@ local BUILD_PATH = "build/Shared.rbxm"
 local ASSETS_URL = "https://apis.roblox.com/assets/v1"
 local CHANNELS = { beta = true, stable = true }
 -- Attributes identifying the key in the system keyring (secret-tool).
-local KEYRING_ATTRIBUTES = { "service", "lithmere", "key", "roblox-api-key" }
+local KEYRING_ATTRIBUTES = { "service", "frontier", "key", "roblox-api-key" }
 
 local function fail(message: string): never
 	print(message)
@@ -120,7 +120,7 @@ end
 type Part = { name: string, value: string, filename: string?, contentType: string? }
 
 local function multipart(parts: { Part }): (string, string)
-	local boundary = `----LithmereBoundary{os.time()}{math.random(1e6, 9e6)}`
+	local boundary = `----FrontierBoundary{os.time()}{math.random(1e6, 9e6)}`
 	local chunks = {}
 	for _, part in parts do
 		local disposition = `form-data; name="{part.name}"`
@@ -277,8 +277,8 @@ local function create(channel: string, args: { string })
 			name = "request",
 			value = serde.encode("json", {
 				assetType = "Model",
-				displayName = `Lithmere Shared ({channel})`,
-				description = "Shared code loaded by every Lithmere place. Published by lune run publish-shared.",
+				displayName = `Frontier Shared ({channel})`,
+				description = "Shared code loaded by every Frontier place. Published by lune run publish-shared.",
 				creationContext = { creator = creator },
 			}),
 		},
@@ -305,7 +305,7 @@ local function login()
 	print("Paste your Open Cloud API key and press Enter (it won't be shown):")
 	-- Lune doesn't pass the terminal's input through to child processes, so
 	-- secret-tool reads (with echo off) from /dev/tty directly.
-	local storeCommand = `secret-tool store --label "Lithmere Roblox Open Cloud API key" {table.concat(
+	local storeCommand = `secret-tool store --label "Frontier Roblox Open Cloud API key" {table.concat(
 		KEYRING_ATTRIBUTES,
 		" "
 	)} < /dev/tty`
