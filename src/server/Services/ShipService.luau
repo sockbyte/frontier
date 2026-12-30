@@ -1,16 +1,21 @@
 --!strict
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Carry = require(Modules:WaitForChild("Carry"))
 local Grid = require(Modules:WaitForChild("Grid"))
+local ItemDefs = require(Modules:WaitForChild("ItemDefs"))
 local PartModels = require(Modules:WaitForChild("PartModels"))
 local ShipDefs = require(Modules:WaitForChild("ShipDefs"))
 local Util = require(Modules:WaitForChild("Util"))
+local CarryService = require(script.Parent:WaitForChild("CarryService"))
 local PlayerDataService = require(script.Parent:WaitForChild("PlayerDataService"))
 
 local DECK_HEIGHT = 4
 local DECK_MARGIN = Vector2.new(8, 24) -- Walking space around the grid
+local PILE_SIZE = 12 -- The most items that show on the hold
 
 local ShipService = {}
 
@@ -21,12 +26,7 @@ ships.Parent = workspace
 
 local function attach(ship: Model, model: PVInstance, offset: CFrame): ()
 	local deck = ship.PrimaryPart :: BasePart
-	model:PivotTo(deck.CFrame * CFrame.new(0, DECK_HEIGHT / 2, 0) * offset)
-	for _, block in if model:IsA("BasePart") then { model } else model:GetChildren() :: any do
-		Util.weld(block, deck) -- Kept in the block, so it goes when the block does
-		block.Massless = true
-		block.Anchored = false
-	end
+	Util.attach(deck, model, deck.CFrame * CFrame.new(0, DECK_HEIGHT / 2, 0) * offset)
 	model.Parent = ship
 end
 
@@ -34,6 +34,25 @@ local function addPart(ship: Model, data: Grid.Ship, part: Grid.Part): ()
 	local model = PartModels.Create(part.N)
 	model.Name = Grid.GetKey(part)
 	attach(ship, model, Grid.GetOffset(data, part))
+end
+
+-- Piles the ship's wood on the hold as logs, four to a layer. Other materials don't show yet.
+local function showMaterials(ship: Model, materials: { [string]: number }): ()
+	local old = ship:FindFirstChild("Pile")
+	if old then
+		old:Destroy()
+	end
+
+	local pile = Instance.new("Model")
+	pile.Name = "Pile"
+	pile.Parent = ship
+	local hold = ship:FindFirstChild("Hold") :: BasePart
+	for i = 0, math.min(materials.Wood or 0, PILE_SIZE) - 1 do
+		local model = PartModels.Create("Log")
+		local offset = CFrame.new(0, hold.Size.Y / 2 + math.floor(i / 4) * 1.2, (i % 4 - 1.5) * 1.25)
+		Util.attach(ship.PrimaryPart :: BasePart, model, hold.CFrame * offset)
+		model.Parent = pile
+	end
 end
 
 -- Grey-box hull until there are real ship models. The bow points along -Z.
@@ -55,6 +74,12 @@ local function buildHull(class: string): Model
 	spawnLocation.Size = Vector3.new(6, 0.2, 6)
 	attach(ship, spawnLocation, CFrame.new(0, spawnLocation.Size.Y / 2, size.Y / 2 - 5))
 
+	local hold = Instance.new("Part")
+	hold.Name = "Hold"
+	hold.Size = Vector3.new(5, 0.4, 5.4)
+	hold.Color = Color3.fromRGB(74, 56, 42)
+	attach(ship, hold, CFrame.new(-9, hold.Size.Y / 2, size.Y / 2 - 5))
+
 	return ship
 end
 
@@ -71,6 +96,18 @@ function ShipService:Spawn(captain: Player, cframe: CFrame): Model
 	for _, part in data.Parts do
 		addPart(ship, data, part)
 	end
+	showMaterials(ship, data.Materials)
+
+	local captainId = captain.UserId
+	Util.createPrompt(ship:FindFirstChild("Hold") :: BasePart).Triggered:Connect(function(player: Player)
+		local owner = Players:GetPlayerByUserId(captainId) -- They may have rejoined since
+		local held, count = Carry.Get(player)
+		local materials = held and ItemDefs[held].Materials
+		if owner and materials and ShipService:AddMaterials(owner, materials, count) then
+			CarryService:Take(player)
+		end
+	end)
+
 	ship:PivotTo(cframe)
 	ship.Parent = ships
 
@@ -121,6 +158,25 @@ function ShipService:Sail(ship: Model, goal: CFrame, duration: number): ()
 
 	deck.Anchored = true
 	attachment:Destroy()
+end
+
+function ShipService:AddMaterials(captain: Player, materials: { [string]: number }, times: number): boolean
+	local data = PlayerDataService:Get(captain, "Ship") :: Grid.Ship?
+	if not data then
+		return false
+	end
+
+	local new = Util.deepcopy(data)
+	for name, amount in materials do
+		new.Materials[name] = (new.Materials[name] or 0) + amount * times
+	end
+	PlayerDataService:Set(captain, "Ship", new)
+
+	local ship = ShipService:Get(captain.UserId)
+	if ship then
+		showMaterials(ship, new.Materials)
+	end
+	return true
 end
 
 function ShipService:PlacePart(captain: Player, part: Grid.Part): boolean

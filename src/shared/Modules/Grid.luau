@@ -23,7 +23,7 @@ export type Part = {
 
 export type Ship = {
 	Class: string,
-	Wood: number,
+	Materials: { [string]: number }, -- For building
 	Builders: { number }, -- UserIds the captain lets build
 	Parts: { Part },
 }

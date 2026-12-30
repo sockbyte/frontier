@@ -1,0 +1,101 @@
+--!strict
+-- A flat island with something of everything, for testing. Delete this once there's real terrain.
+
+local RADIUS = 270
+local HEIGHT = 3
+
+local BARK = Color3.fromRGB(62, 54, 64)
+local LEAVES = {
+	Color3.fromRGB(196, 104, 66),
+	Color3.fromRGB(214, 134, 72),
+	Color3.fromRGB(226, 164, 88),
+	Color3.fromRGB(172, 84, 62),
+}
+
+local PlaceholderIsland = {}
+
+local random = Random.new(1)
+
+local function createPart(parent: Instance, size: Vector3, cframe: CFrame, color: Color3): Part
+	local part = Instance.new("Part")
+	part.Size = size
+	part.CFrame = cframe
+	part.Color = color
+	part.Anchored = true
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.Parent = parent
+	return part
+end
+
+local function createOak(model: Model, position: Vector3): ()
+	local height = random:NextNumber(16, 22)
+	local lean = CFrame.new(position) * CFrame.Angles(random:NextNumber(-0.1, 0.1), 0, random:NextNumber(-0.1, 0.1))
+	createPart(model, Vector3.new(2, height, 2), lean * CFrame.new(0, height / 2 - 1, 0), BARK)
+	for _ = 1, 9 do
+		local offset =
+			Vector3.new(random:NextNumber(-5, 5), height + random:NextNumber(-4, 3), random:NextNumber(-5, 5))
+		local size = Vector3.new(random:NextNumber(4, 7), random:NextNumber(3, 5), random:NextNumber(4, 7))
+		local turn = CFrame.Angles(random:NextNumber(-0.4, 0.4), random:NextNumber(0, 6), random:NextNumber(-0.4, 0.4))
+		createPart(model, size, lean * CFrame.new(offset) * turn, LEAVES[random:NextInteger(1, #LEAVES)])
+	end
+end
+
+local function createIronRock(model: Model, position: Vector3): ()
+	local turn = CFrame.Angles(0, random:NextNumber(0, 6), 0)
+	createPart(model, Vector3.new(5, 4, 4), CFrame.new(position + Vector3.yAxis) * turn, Color3.fromRGB(98, 100, 112))
+	createPart(
+		model,
+		Vector3.new(2, 2, 4.4),
+		CFrame.new(position + Vector3.yAxis * 1.5) * turn,
+		Color3.fromRGB(190, 132, 104)
+	)
+end
+
+local function createRose(model: Model, position: Vector3): ()
+	createPart(
+		model,
+		Vector3.new(0.2, 1.6, 0.2),
+		CFrame.new(position + Vector3.yAxis * 0.8),
+		Color3.fromRGB(70, 104, 70)
+	)
+	createPart(model, Vector3.one * 0.8, CFrame.new(position + Vector3.yAxis * 1.8), Color3.fromRGB(196, 62, 74))
+end
+
+local function createTreasure(model: Model, position: Vector3): ()
+	createPart(model, Vector3.new(4, 2.5, 3), CFrame.new(position + Vector3.yAxis * 1.25), Color3.fromRGB(214, 170, 72))
+end
+
+local RESOURCES: { [string]: { Count: number, Create: (Model, Vector3) -> () } } = {
+	Oak = { Count = 50, Create = createOak },
+	IronRock = { Count = 15, Create = createIronRock },
+	Rose = { Count = 40, Create = createRose },
+	Treasure = { Count = 8, Create = createTreasure },
+}
+
+function PlaceholderIsland:Start(): ()
+	local island = Instance.new("Model")
+	island.Name = "PlaceholderIsland"
+
+	local ground = createPart(
+		island,
+		Vector3.new(HEIGHT * 2, RADIUS * 2, RADIUS * 2),
+		CFrame.Angles(0, 0, math.pi / 2),
+		Color3.fromRGB(92, 116, 92)
+	)
+	ground.Shape = Enum.PartType.Cylinder
+
+	for name, resource in RESOURCES do
+		for _ = 1, resource.Count do
+			local angle, distance = random:NextNumber(0, math.pi * 2), random:NextNumber(40, RADIUS - 30)
+			local model = Instance.new("Model")
+			model.Name = name
+			resource.Create(model, Vector3.new(math.cos(angle) * distance, HEIGHT, math.sin(angle) * distance))
+			model:SetAttribute("Type", name)
+			model:AddTag("Resource")
+			model.Parent = island
+		end
+	end
+	island.Parent = workspace
+end
+
+return PlaceholderIsland

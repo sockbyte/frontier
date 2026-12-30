@@ -81,7 +81,14 @@ Iris:Connect(function()
 		citadelMenu(voyage)
 	end
 
-	Iris.Text({ `Essence {voyage.Essence}, ship parts {#data:Get("Ship").Parts}` })
+	local ship = data:Get("Ship")
+	Iris.Text({ `Essence {voyage.Essence}, ship parts {#ship.Parts}, wood {ship.Materials.Wood or 0}` })
+
+	local backpack = {}
+	for _, stack in data:Get("Inventory") do
+		table.insert(backpack, `{stack.Q} {stack.N}`)
+	end
+	Iris.Text({ `Backpack: {table.concat(backpack, ", ")}` })
 	if RunService:IsStudio() then
 		Iris.SameLine()
 		for _, name in { "Cabin", "Treasure", "Clear" } do

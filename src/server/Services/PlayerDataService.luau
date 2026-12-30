@@ -76,7 +76,7 @@ local SLOT_DATA_TEMPLATE: SlotData = {
 		{ N = "ShortSword", Q = 1 },
 		{ N = "Apple", Q = 2 },
 	},
-	Ship = { Class = "Sloop", Wood = 0, Builders = {}, Parts = {} },
+	Ship = { Class = "Sloop", Materials = {}, Builders = {}, Parts = {} },
 	Voyage = VoyageDefs.Docked,
 }
 
@@ -301,8 +301,8 @@ local function onPlayerAdded(player: Player)
 		for _, slot: Slot in profile.Data.Slots do
 			local slotData = slot.SlotData :: { [string]: any }
 
-			-- Resets test ships saved before building existed. Remove before release.
-			if slotData.Ship and not slotData.Ship.Parts then
+			-- Resets test ships saved in an older format. Remove before release.
+			if slotData.Ship and not slotData.Ship.Materials then
 				slotData.Ship = nil
 			end
 

@@ -223,6 +223,47 @@ function Util.weld(part1: BasePart, part2: BasePart): WeldConstraint
 	return weld
 end
 
+-- Moves an anchored model or part into place and makes it part of another.
+function Util.attach(to: BasePart, model: PVInstance, cframe: CFrame): ()
+	model:PivotTo(cframe)
+	for _, block in if model:IsA("BasePart") then { model } else model:GetChildren() :: any do
+		Util.weld(block, to) -- Kept in the block, so it goes when the block does
+		block.Massless = true
+		block.Anchored = false
+	end
+end
+
+-- An interaction with no text, just the button to press. PromptController decides
+-- when it shows, from the item it gives.
+function Util.createPrompt(parent: Instance, item: string?): ProximityPrompt
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = ""
+	prompt.MaxActivationDistance = 8
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("Item", item)
+	prompt:AddTag("ItemPrompt")
+	prompt.Parent = parent
+	return prompt
+end
+
+-- Runs for every character that spawns, including any that already have.
+function Util.onCharacter(callback: (Player, Model) -> ()): ()
+	local Players = game:GetService("Players")
+	local function onPlayerAdded(player: Player)
+		player.CharacterAdded:Connect(function(character: Model)
+			callback(player, character)
+		end)
+		if player.Character then
+			callback(player, player.Character)
+		end
+	end
+
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	for _, player in Players:GetPlayers() do
+		task.spawn(onPlayerAdded, player)
+	end
+end
+
 function Util.playPartSound(part: Part, sound: Sound): ()
 	local newSound = sound:Clone()
 	newSound.Parent = part

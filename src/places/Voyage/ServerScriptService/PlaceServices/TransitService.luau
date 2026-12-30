@@ -180,19 +180,6 @@ local function getPrivateChat(userId: number): number?
 	return if ship and ship:GetAttribute("Phase") ~= "Transit" then nil else captainId
 end
 
--- Stands in for the island until terrain generation exists.
-local function buildPlaceholderIsland(): ()
-	local diameter = (DOCK_DISTANCE - 30) * 2
-	local island = Instance.new("Part")
-	island.Name = "PlaceholderIsland"
-	island.Shape = Enum.PartType.Cylinder
-	island.Size = Vector3.new(6, diameter, diameter)
-	island.CFrame = CFrame.Angles(0, 0, math.pi / 2)
-	island.Color = Color3.fromRGB(106, 142, 86)
-	island.Anchored = true
-	island.Parent = workspace
-end
-
 function TransitService:Init(): ()
 	PlayerDataService.PlayerDataReady:Connect(onPlayerReady)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
@@ -203,8 +190,6 @@ function TransitService:Init(): ()
 end
 
 function TransitService:Start(): ()
-	buildPlaceholderIsland()
-
 	local general = TextChatService:WaitForChild("TextChannels"):WaitForChild("RBXGeneral") :: TextChannel
 	general.ShouldDeliverCallback = function(message: TextChatMessage, target: TextSource)
 		local source = message.TextSource

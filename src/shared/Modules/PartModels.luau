@@ -13,6 +13,7 @@ local WALL = Grid.FloorHeight
 local THICKNESS = 0.5
 
 local WOOD = Color3.fromRGB(163, 122, 78)
+local BARK = Color3.fromRGB(74, 62, 66)
 local LOOT = Color3.fromRGB(214, 170, 72)
 
 local PartModels = {}
@@ -51,6 +52,11 @@ local builders: { [string]: (Model) -> () } = {
 		add(model, Vector3.new(CELL, 0.5, CELL), 0, -0.52)
 	end,
 
+	Log = function(model)
+		add(model, Vector3.new(4.5, 1.2, 1.2), 0, 0).Color = BARK
+		add(model, Vector3.new(4.6, 0.8, 0.8), 0, 0.2)
+	end,
+
 	Stairs = function(model)
 		add(model, Vector3.new(CELL, Grid.FloorHeight, CELL * 3), 0, 0, "WedgePart")
 	end,
@@ -62,7 +68,8 @@ function PartModels.Create(name: string): Model
 		builders[name](model)
 	else
 		local def = PartDefs[name] or ItemDefs[name] :: any
-		local block = add(model, Vector3.new(def.Size.X * CELL, 2.5, def.Size.Y * CELL), 0, 0)
+		local size = if def.Size then Vector3.new(def.Size.X * CELL, 2.5, def.Size.Y * CELL) else Vector3.one
+		local block = add(model, size, 0, 0)
 		block.Color = if ItemDefs[name] then LOOT else WOOD
 	end
 	model.WorldPivot = CFrame.identity
