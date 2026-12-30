@@ -63,6 +63,11 @@ if game:GetService("RunService"):IsStudio() then
 			for _, part in parts do
 				ShipService:RemovePart(player, Grid.GetKey(part))
 			end
+		elseif name == "Board" then
+			local ship = ShipService:Get(player.UserId)
+			if ship then
+				player.Character:PivotTo(ship:GetPivot() * CFrame.new(0, 6, 20))
+			end
 		else
 			local space = Grid.FindSpace(PlayerDataService:Get(player, "Ship"), name)
 			if space then

@@ -1,13 +1,25 @@
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local VoyageNetworking =
-	require(game:GetService("ReplicatedStorage"):WaitForChild("Network"):WaitForChild("VoyageNetworking"))
-local VoyageService = require(game:GetService("ServerScriptService").Services.VoyageService)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Services = game:GetService("ServerScriptService").Services
+local Ships = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Ships"))
+local VoyageNetworking = require(ReplicatedStorage:WaitForChild("Network"):WaitForChild("VoyageNetworking"))
+local PlayerDataService = require(Services.PlayerDataService)
+local VoyageService = require(Services.VoyageService)
+
+-- The captain, and whoever is aboard their ship and has loaded a slot
+local function getCrew(captain: Player): { Player }
+	local crew = { captain }
+	for _, player in Players:GetPlayers() do
+		local isAboard = player ~= captain and Ships.GetAboard(player) == captain.UserId
+		if isAboard and PlayerDataService:GetSlotNumber(player) ~= 0 then
+			table.insert(crew, player)
+		end
+	end
+	return crew
+end
 
 VoyageNetworking.Launch:Connect(function(player, ring)
-	-- Until crews can be formed, Studio tests take everyone along
-	local crew = if RunService:IsStudio() then Players:GetPlayers() else { player }
-	return VoyageService:Launch(player, crew, ring)
+	return VoyageService:Launch(player, getCrew(player), ring)
 end)
 
 VoyageNetworking.Jump:Connect(function(player, ring)
