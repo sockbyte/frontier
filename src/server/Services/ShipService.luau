@@ -9,6 +9,7 @@ local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Carry = require(Modules:WaitForChild("Carry"))
 local Grid = require(Modules:WaitForChild("Grid"))
 local ItemDefs = require(Modules:WaitForChild("ItemDefs"))
+local PartDefs = require(Modules:WaitForChild("PartDefs"))
 local PartModels = require(Modules:WaitForChild("PartModels"))
 local ShipDefs = require(Modules:WaitForChild("ShipDefs"))
 local Ships = require(Modules:WaitForChild("Ships"))
@@ -36,6 +37,13 @@ local function save(captain: Player, data: Grid.Ship): ()
 	local replion = replions[captain.UserId]
 	if replion then
 		replion:Set("Ship", data)
+	end
+end
+
+-- Adds materials to a copy of a ship's data, or takes them if `times` is negative.
+local function addMaterials(data: Grid.Ship, materials: { [string]: number }, times: number): ()
+	for name, amount in materials do
+		data.Materials[name] = (data.Materials[name] or 0) + amount * times
 	end
 end
 
@@ -189,9 +197,7 @@ function ShipService:AddMaterials(captain: Player, materials: { [string]: number
 	end
 
 	local new = Util.deepcopy(data)
-	for name, amount in materials do
-		new.Materials[name] = (new.Materials[name] or 0) + amount * times
-	end
+	addMaterials(new, materials, times)
 	save(captain, new)
 
 	local ship = ShipService:Get(captain.UserId)
@@ -207,9 +213,10 @@ function ShipService:GetLootCrew(captain: Player): VoyageDefs.Crew?
 	return if voyage and voyage.Ring ~= 0 then voyage.Crew else nil
 end
 
-function ShipService:PlacePart(captain: Player, part: Grid.Part): boolean
+-- Only takes the part's cost from the ship if `isPaid`.
+function ShipService:PlacePart(captain: Player, part: Grid.Part, isPaid: boolean?): boolean
 	local data = PlayerDataService:Get(captain, "Ship") :: Grid.Ship?
-	if not data or not Grid.CanPlace(data, part) then
+	if not data or not Grid.CanPlace(data, part) or (isPaid and not Grid.CanAfford(data, part.N)) then
 		return false
 	end
 
@@ -219,41 +226,76 @@ function ShipService:PlacePart(captain: Player, part: Grid.Part): boolean
 
 	local new = Util.deepcopy(data)
 	table.insert(new.Parts, part)
+	if isPaid then
+		addMaterials(new, PartDefs[part.N].Cost, -1)
+	end
 	save(captain, new)
 
 	local ship = ShipService:Get(captain.UserId)
 	if ship then
 		addPart(ship, data, part)
+		showMaterials(ship, new.Materials)
 	end
 	return true
 end
 
--- Removes the part with this key (see Grid.GetKey) and returns it.
+-- Moves the part with this key somewhere else on the ship, as it is.
+function ShipService:MovePart(captain: Player, key: string, x: number, y: number, f: number, r: number): boolean
+	local data = PlayerDataService:Get(captain, "Ship") :: Grid.Ship?
+	local part = data and Grid.FindPart(data, key)
+	if not data or not part then
+		return false
+	end
+
+	local new, moved = Grid.Without(data, part), table.clone(part)
+	moved.X, moved.Y, moved.F, moved.R = x, y, f, r
+	if not Grid.CanPlace(new, moved) then
+		return false
+	end
+	table.insert(new.Parts, moved)
+	save(captain, new)
+
+	local ship = ShipService:Get(captain.UserId)
+	if ship then
+		(ship:FindFirstChild(key) :: Instance):Destroy()
+		addPart(ship, data, moved)
+	end
+	return true
+end
+
+-- Removes the part with this key (see Grid.GetKey), refunds its cost and returns it.
 function ShipService:RemovePart(captain: Player, key: string): Grid.Part?
 	local data = PlayerDataService:Get(captain, "Ship") :: Grid.Ship?
-	if not data then
+	local part = data and Grid.FindPart(data, key)
+	if not data or not part or not Grid.CanRemove(data, part) then
 		return nil
 	end
 
-	for i, part in data.Parts do
-		if Grid.GetKey(part) == key then
-			if not Grid.CanRemove(data, part) then
-				return nil
-			end
-
-			local new = Util.deepcopy(data)
-			table.remove(new.Parts, i)
-			save(captain, new)
-
-			local ship = ShipService:Get(captain.UserId)
-			local model = ship and ship:FindFirstChild(key)
-			if model then
-				model:Destroy()
-			end
-			return part
-		end
+	local new = Util.deepcopy(data)
+	table.remove(new.Parts, table.find(data.Parts, part))
+	if PartDefs[part.N] then
+		addMaterials(new, PartDefs[part.N].Cost, 1)
 	end
-	return nil
+	save(captain, new)
+
+	local ship = ShipService:Get(captain.UserId)
+	if ship then
+		(ship:FindFirstChild(key) :: Instance):Destroy()
+		showMaterials(ship, new.Materials)
+	end
+	return part
+end
+
+-- Lets a player build on the captain's ship, or stops them.
+function ShipService:SetBuilder(captain: Player, userId: number, canBuild: boolean): ()
+	local new = Util.deepcopy(PlayerDataService:Get(captain, "Ship") :: Grid.Ship)
+	local index = table.find(new.Builders, userId)
+	if canBuild and not index then
+		table.insert(new.Builders, userId)
+	elseif index and not canBuild then
+		table.remove(new.Builders, index)
+	end
+	save(captain, new)
 end
 
 return ShipService

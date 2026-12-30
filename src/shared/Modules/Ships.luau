@@ -2,6 +2,8 @@
 -- Finds the ships in this server. Their models are in workspace.Ships, named after
 -- their captain's UserId, with the deck as PrimaryPart.
 
+local Grid = require(script.Parent:WaitForChild("Grid"))
+
 local HEADROOM = 40 -- How far above the deck still counts as aboard
 
 local Ships = {}
@@ -30,6 +32,11 @@ function Ships.GetAboard(player: Player): number?
 		end
 	end
 	return nil
+end
+
+-- Whether the player may build on a captain's ship.
+function Ships.CanBuild(player: Player, captainId: number, ship: Grid.Ship): boolean
+	return player.UserId == captainId or table.find(ship.Builders, player.UserId) ~= nil
 end
 
 return Ships

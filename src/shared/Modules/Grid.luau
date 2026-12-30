@@ -182,6 +182,11 @@ function Grid.GetKey(part: Part): string
 	return getClaims(part)[1]
 end
 
+-- The floor a part is on, or nil if this isn't a part's key.
+function Grid.GetFloor(partKey: string): number?
+	return tonumber(partKey:match(",(%d+)$"))
+end
+
 function Grid.CanPlace(ship: Ship, part: Part): boolean
 	return getSize(part.N) ~= nil and fits(ship, getAllClaims(ship), part)
 end
@@ -204,6 +209,34 @@ function Grid.CanRemove(ship: Ship, part: Part): boolean
 		end
 	end
 	return true
+end
+
+-- Whether the ship has the materials for a part. Items are free.
+function Grid.CanAfford(ship: Ship, name: string): boolean
+	local def = PartDefs[name]
+	for material, amount in if def then def.Cost else {} do
+		if (ship.Materials[material] or 0) < amount then
+			return false
+		end
+	end
+	return true
+end
+
+function Grid.FindPart(ship: Ship, partKey: string): Part?
+	for _, part in ship.Parts do
+		if Grid.GetKey(part) == partKey then
+			return part
+		end
+	end
+	return nil
+end
+
+-- A copy of the ship without one of its parts, for moving it.
+function Grid.Without(ship: Ship, part: Part): Ship
+	local new = table.clone(ship)
+	new.Parts = table.clone(ship.Parts)
+	table.remove(new.Parts, table.find(new.Parts, part))
+	return new
 end
 
 -- Returns the first free placement for a part, or nil if the ship has no room.
@@ -234,6 +267,21 @@ function Grid.GetOffset(ship: Ship, part: Part): CFrame
 	local corner = Vector2.new(part.X - 1, part.Y - 1)
 	local center = (corner + (footprint(part) - ShipDefs[ship.Class].Grid) / 2) * Grid.CellSize
 	return CFrame.new(center.X, (part.F - 1) * Grid.FloorHeight, center.Y) * CFrame.Angles(0, part.R * math.pi / 2, 0)
+end
+
+-- The placement closest to a point, which is relative to the center of the deck's
+-- surface. Pieces with no depth turn to face the nearest edge.
+function Grid.Snap(ship: Ship, name: string, point: Vector3, floor: number, rotation: number): Part
+	local corner = Vector2.new(point.X, point.Z) / Grid.CellSize + ShipDefs[ship.Class].Grid / 2
+	local part: Part = { N = name, X = 0, Y = 0, F = floor, R = rotation }
+	if isEdge(part) then
+		local toEdgeY, toEdgeX = math.abs(corner.X - math.round(corner.X)), math.abs(corner.Y - math.round(corner.Y))
+		part.R = if toEdgeY < toEdgeX then 1 else 0
+	end
+
+	corner -= footprint(part) / 2
+	part.X, part.Y = math.round(corner.X) + 1, math.round(corner.Y) + 1
+	return part
 end
 
 return Grid
