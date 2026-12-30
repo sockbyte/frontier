@@ -103,7 +103,7 @@ local function palette(scope: Scope, state: State, actions: Actions): Frame
 		}),
 		parts,
 		selectButton(BuildMenu.Remove, { LayoutOrder = 100, Text = "×", TextSize = 32 }),
-		UI.Button(scope, { LayoutOrder = 101, Text = "↻", TextSize = 28 }, actions.Rotate),
+		UI.Button(scope, { LayoutOrder = 101, Text = "⤵", TextSize = 28 }, actions.Rotate),
 		UI.Button(scope, {
 			LayoutOrder = 102,
 			TextSize = 20,
