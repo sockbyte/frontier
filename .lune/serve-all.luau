@@ -4,7 +4,7 @@
 
 	Usage:
 		lune run serve-all              -- every place
-		lune run serve-all main Island  -- only the named places
+		lune run serve-all main Voyage  -- only the named places
 
 	In each Studio window, set the Rojo plugin's port to the one printed for
 	that place before clicking Connect. Ports are fixed per place (PORTS below),
@@ -18,8 +18,7 @@ local RuntimeProject = require("./lib/runtime-project")
 
 local PORTS = {
 	main = 34872, -- Rojo's default port
-	Transit = 34873,
-	Island = 34874,
+	Voyage = 34873,
 }
 
 local allPlaces = RuntimeProject.places()

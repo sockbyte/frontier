@@ -5,7 +5,7 @@ local Players = game:GetService("Players")
 --Consider changing to script
 
 -- Types
-type State = "Loading" | "Tutorial" | "Playing" | "Leaving"
+export type State = "Loading" | "Playing" | "Leaving"
 
 local SessionNetworking = require(ReplicatedStorage:WaitForChild("Network"):WaitForChild("SessionNetworking"))
 --local CharacterService = require(script.Parent:WaitForChild("CharacterService"))
@@ -15,7 +15,6 @@ local PlayerSessionService = {}
 
 local States: { [string]: State } = {
 	Loading = "Loading",
-	Tutorial = "Tutorial",
 	Playing = "Playing",
 	Leaving = "Leaving",
 }
@@ -41,9 +40,6 @@ function PlayerSessionService:SetState(player: Player, newState: State): ()
 		PlayerDataService:BeginReplication(player)
 
 		--CharacterService:Spawn(player)
-	elseif newState == States.Tutorial then
-		--CharacterService:Spawn(player, "Tutorial")
-		-- Fire networking to show UI
 	end
 
 	SessionNetworking.NewState:FireClient(player, newState)
@@ -57,14 +53,9 @@ function PlayerSessionService:GetState(player: Player): State
 end
 
 function PlayerSessionService:Init(): ()
-	--Handle slot selection
-	PlayerDataService.SlotSet:Connect(function(player: Player, slotData: PlayerDataService.SlotData)
-		-- Logic block
-		if false and slotData.Race == "Unset" then
-			self:SetState(player, States.Tutorial)
-		else
-			self:SetState(player, States.Playing)
-		end
+	-- Handle slot selection
+	PlayerDataService.SlotSet:Connect(function(player: Player, _slotData: PlayerDataService.SlotData)
+		self:SetState(player, States.Playing)
 	end)
 
 	local function onPlayerAdded(player: Player)

@@ -1,33 +1,37 @@
 {
-  "name": "Island",
+  "name": "Voyage",
   "globIgnorePaths": ["**/.gitkeep"],
   "tree": {
     "$className": "DataModel",
 
     "ReplicatedStorage": {
-      "$path": "../src/places/Island/ReplicatedStorage",
+      "$path": "../src/places/Voyage/ReplicatedStorage",
       "$ignoreUnknownInstances": true
     },
 
     "ServerScriptService": {
-      "$path": "../src/places/Island/ServerScriptService",
+      "$path": "../src/places/Voyage/ServerScriptService",
       "$ignoreUnknownInstances": true,
 
       "SharedLoader": { "$path": "../src/bootstrap/SharedLoader" }
     },
 
     "ServerStorage": {
-      "$path": "../src/places/Island/ServerStorage",
+      "$path": "../src/places/Voyage/ServerStorage",
       "$ignoreUnknownInstances": true,
 
       "SharedDev": { "$path": "../shared.project.json" }
+    },
+
+    "Players": {
+      "$properties": { "CharacterAutoLoads": false }
     },
 
     "StarterPlayer": {
       "$ignoreUnknownInstances": true,
 
       "StarterPlayerScripts": {
-        "$path": "../src/places/Island/StarterPlayerScripts",
+        "$path": "../src/places/Voyage/StarterPlayerScripts",
         "$ignoreUnknownInstances": true
       }
     }

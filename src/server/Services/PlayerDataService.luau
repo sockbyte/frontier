@@ -5,6 +5,8 @@ local Replion = require(game:GetService("ReplicatedStorage"):WaitForChild("Packa
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Util = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Util"))
+local Grid = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Grid"))
+local VoyageDefs = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("VoyageDefs"))
 local Signal = require(game:GetService("ReplicatedStorage"):WaitForChild("Packages"):WaitForChild("Signal"))
 
 local ProfileStore = require(game.ServerStorage.Packages.ProfileStore)
@@ -50,6 +52,8 @@ export type SlotData = {
 	Race: string,
 	Lunari: number,
 	Inventory: { Inventory_Item_Data },
+	Ship: Grid.Ship,
+	Voyage: VoyageDefs.Voyage, -- Only used while this player is the captain
 }
 
 type Slot = {
@@ -71,6 +75,8 @@ local SLOT_DATA_TEMPLATE: SlotData = {
 		{ N = "ShortSword", Q = 1 },
 		{ N = "Apple", Q = 2 },
 	},
+	Ship = { Class = "Sloop", Cargo = {}, Decor = {} },
+	Voyage = VoyageDefs.Docked,
 }
 
 local PROFILE_TEMPLATE: Profile_Template = {
@@ -390,6 +396,12 @@ function PlayerDataService:SetPlayerSlot(player: Player, slotNumber: number): (b
 	PlayerDataService.SlotSet:Fire(player, slot.SlotData)
 
 	return true, nil
+end
+
+-- Returns 0 if the player hasn't selected a slot.
+function PlayerDataService:GetSlotNumber(player: Player): number
+	local profileData = getProfileData(player)
+	return if profileData then profileData.CurrentlySelectedSlot else 0
 end
 
 function PlayerDataService:BeginReplication(player: Player): (boolean, string?)

@@ -27,7 +27,7 @@ wally.toml     Wally packages -> Packages/ (shared) and ServerPackages/ (server)
 
 ```bash
 lune run serve-all                        # every place, each on its own port
-lune run serve-all main Island            # only some places
+lune run serve-all main Voyage            # only some places
 ```
 
 Maps, lighting and assets stay in the Studio/published place.

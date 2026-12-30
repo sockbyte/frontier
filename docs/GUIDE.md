@@ -94,14 +94,14 @@ you can see exactly what changed, undo mistakes, and work with other people.
    ```bash
    lune run serve-all
    ```
-   Or only some of them: `lune run serve-all main Island`. Ctrl+C stops them all.
+   Or only some of them: `lune run serve-all main Voyage`. Ctrl+C stops them all.
 3. In each Studio window, open the **Rojo** plugin, set the port for that place
    (see [the port table](#work-on-several-places-at-once)), and click **Connect**.
 4. Edit files in VS Code and save. Changes appear in Studio straight away.
 5. Playtest in Studio as normal.
 6. When something works, commit it (see [Git basics](#9-git-basics)).
 
-Working in just one place? Serve only that one (`lune run serve-all Island`).
+Working in just one place? Serve only that one (`lune run serve-all Voyage`).
 See [Testing changes](#testing-changes) for how testing, pushing and going live
 fit together.
 
@@ -255,8 +255,7 @@ port in each place's Rojo plugin before clicking Connect:
 | Place | Port |
 | --- | --- |
 | main (Project DownBelow) | 34872 (Rojo's default) |
-| Transit | 34873 |
-| Island | 34874 |
+| Voyage | 34873 |
 
 The ports live in `PORTS` in `.lune/serve-all.luau`. A place missing from it
 still gets served, on a port after these, with a note to add it.

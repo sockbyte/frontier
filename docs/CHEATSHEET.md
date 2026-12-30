@@ -8,7 +8,7 @@ Quick reference. For the why and the details, see the [guide](GUIDE.md).
 aftman install                               # install/update tools
 lune run install                             # install packages + types (after pulling or changing wally.toml)
 lune run serve-all                           # sync every place to Studio
-lune run serve-all main Island               # sync only some places
+lune run serve-all main Voyage               # sync only some places
 lune run new-place <name>                    # create a new place
 lune run import <file.rbxl> <name>           # pull scripts from a place file
 lune run build                               # build all places to build/
@@ -29,8 +29,7 @@ Set the port in each place's Rojo plugin before clicking Connect.
 | Place | Port |
 | --- | --- |
 | main (Project DownBelow) | 34872 |
-| Transit | 34873 |
-| Island | 34874 |
+| Voyage | 34873 |
 
 New places: add them to `PORTS` in `.lune/serve-all.luau`.
 
