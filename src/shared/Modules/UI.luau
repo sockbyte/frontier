@@ -26,7 +26,7 @@ UI.Colors = {
 
 UI.Font = Font.fromEnum(Enum.Font.GothamMedium)
 
-local function corner(scope: Scope, radius: number): Instance
+function UI.Corner(scope: Scope, radius: number): Instance
 	return scope:New("UICorner")({ CornerRadius = UDim.new(0, radius) })
 end
 
@@ -54,7 +54,7 @@ function UI.Panel(scope: Scope, props: Props, children: any): Frame
 		BackgroundColor3 = UI.Colors.Panel,
 		BackgroundTransparency = 0.1,
 		[Children] = {
-			corner(scope, 10),
+			UI.Corner(scope, 10),
 			scope:New("UIPadding")({
 				PaddingTop = UDim.new(0, 8),
 				PaddingBottom = UDim.new(0, 8),
@@ -78,7 +78,7 @@ function UI.Button(scope: Scope, props: Props, onClick: () -> (), selected: any?
 		TextSize = 16,
 		FontFace = UI.Font,
 		[OnEvent("Activated") :: any] = onClick,
-		[Children] = { corner(scope, 8), children },
+		[Children] = { UI.Corner(scope, 8), children },
 	}, props)
 end
 

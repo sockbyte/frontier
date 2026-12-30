@@ -93,6 +93,7 @@ local function buildHull(class: string): Model
 	deck.Name = "Deck"
 	deck.Size = Vector3.new(size.X, DECK_HEIGHT, size.Y)
 	deck.Color = Color3.fromRGB(105, 80, 58)
+	deck.Material = Enum.Material.Wood
 	deck.Anchored = true
 
 	local ship = Instance.new("Model")
@@ -108,6 +109,7 @@ local function buildHull(class: string): Model
 	hold.Name = "Hold"
 	hold.Size = Vector3.new(5, 0.4, 5.4)
 	hold.Color = Color3.fromRGB(74, 56, 42)
+	hold.Material = Enum.Material.Wood
 	attach(ship, hold, CFrame.new(-9, hold.Size.Y / 2, size.Y / 2 - 5))
 
 	return ship

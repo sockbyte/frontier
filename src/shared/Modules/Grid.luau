@@ -116,8 +116,8 @@ local function getAllClaims(ship: Ship, except: Part?): Claims
 	return all
 end
 
--- Above the deck, tiles and roofs need a wall below or another one beside them, walls
--- need a tile beside or a wall below them, and everything else needs tiles.
+-- Above the deck, tiles and roofs need a wall or column below or another one beside them,
+-- walls need a tile beside or a wall below them, and everything else needs tiles.
 local function isSupported(claims: Claims, part: Part): boolean
 	local f = part.F
 	if f == 1 then
@@ -133,6 +133,11 @@ local function isSupported(claims: Claims, part: Part): boolean
 	local function hasWallBelow(layer: Layer, x: number, y: number): boolean
 		return isEdge(claims[key(layer, x, y, f - 1)])
 	end
+	local function hasColumnBelow(x: number, y: number): boolean
+		local below = claims[key("Square", x, y, f - 1)]
+		local def = below and PartDefs[below.N]
+		return def ~= nil and def.IsColumn == true
+	end
 
 	local size = footprint(part)
 	for x = part.X, part.X + math.max(size.X, 1) - 1 do
@@ -143,6 +148,7 @@ local function isSupported(claims: Claims, part: Part): boolean
 					or hasWallBelow("EdgeX", x, y + 1)
 					or hasWallBelow("EdgeY", x, y)
 					or hasWallBelow("EdgeY", x + 1, y)
+					or hasColumnBelow(x, y)
 					or hasCover(x - 1, y)
 					or hasCover(x + 1, y)
 					or hasCover(x, y - 1)
@@ -281,13 +287,13 @@ function Grid.GetOffset(ship: Ship, part: Part): CFrame
 end
 
 -- The placement closest to a point, which is relative to the center of the deck's
--- surface. Pieces with no depth turn to face the nearest edge.
+-- surface. Pieces with no depth turn to face the nearest edge, and rotating flips them.
 function Grid.Snap(ship: Ship, name: string, point: Vector3, floor: number, rotation: number): Part
 	local corner = Vector2.new(point.X, point.Z) / Grid.CellSize + ShipDefs[ship.Class].Grid / 2
 	local part: Part = { N = name, X = 0, Y = 0, F = floor, R = rotation }
 	if isEdge(part) then
 		local toEdgeY, toEdgeX = math.abs(corner.X - math.round(corner.X)), math.abs(corner.Y - math.round(corner.Y))
-		part.R = if toEdgeY < toEdgeX then 1 else 0
+		part.R = (if toEdgeY < toEdgeX then 1 else 0) + rotation % 2 * 2
 	end
 
 	corner -= footprint(part) / 2

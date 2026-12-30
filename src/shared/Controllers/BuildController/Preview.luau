@@ -112,7 +112,8 @@ function Preview.ShowGhost(data: Grid.Ship, part: Grid.Part, isAllowed: boolean)
 		local model = PartModels.Create(part.N)
 		model.Name = part.N
 		for _, block in model:GetChildren() :: { any } do
-			block.CanCollide = false -- And not see-through, as highlights skip parts that are
+			block.CanCollide = false
+			block.Transparency = 0 -- Highlights can skip see-through parts
 		end
 		model.Parent = workspace
 		ghost = model

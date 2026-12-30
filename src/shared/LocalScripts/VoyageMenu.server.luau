@@ -10,7 +10,7 @@ local VoyageDefs = require(ReplicatedStorage.Modules.VoyageDefs)
 local VoyageNetworking = require(ReplicatedStorage.Network.VoyageNetworking)
 local player = Players.LocalPlayer
 
-local position, size = Iris.State(Vector2.new(20, 0)), Iris.State(Vector2.new(420, 280)) -- Clear of the game's menus
+local position, size = Iris.State(Vector2.new(470, 0)), Iris.State(Vector2.new(420, 280)) -- Clear of the game's menus
 local ringState = Iris.State(1)
 local joining = {} -- UserId -> whether they're coming, for everyone who's been aboard
 local data = nil

@@ -118,11 +118,15 @@ Inspired by Lithmere's open-water travel, with a seamless visual arrival at the 
   - Permanent decorations and ship upgrades are always bolted down and safe.
 - **Ship Building:**
   - An in-game editor places primitives (walls, windows in walls, etc.) on a visible grid of small squares.
+  - Pieces are picked from a catalog with tabs for wooden and structural ones.
   - Pieces cost wood, which is chopped on islands and carried back to the ship.
   - Walls sit on the edges between squares *(to be playtested)*.
+  - The wood is dark, with lighter floors and reddish roofs.
   - Ships can have several floors, set per hull. The starter hull supports 2.
-  - Upper floor tiles need a wall below or a tile beside them. Nothing collapses when a wall is removed.
-  - Roofs, flat or sloped, go on top of walls, including the highest floor's.
+  - Windows come framed in wood, iron or steel, or as edgeless glass in several shapes.
+  - Trusses are columns that players can climb. Steel beams span gaps and leave room to walk underneath.
+  - Upper floor tiles need a wall, truss or beam below or a tile beside them. Nothing collapses when one is removed.
+  - Roofs, flat or sloped, go on top of the same things, including the highest floor's.
   - Bigger hulls can eventually be bought, with more floors, more space and different stats.
   - Only the captain can build, but a permission panel in the editor lets them give others access and take it back, even from players who aren't there. Moving placed items counts as building.
   - EVE-style customization (rigs and such) is future content.
