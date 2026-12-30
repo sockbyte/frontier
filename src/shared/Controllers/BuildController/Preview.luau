@@ -4,12 +4,15 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Fusion = require(ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Fusion"))
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Grid = require(Modules:WaitForChild("Grid"))
 local PartModels = require(Modules:WaitForChild("PartModels"))
 local ShipDefs = require(Modules:WaitForChild("ShipDefs"))
 local UI = require(Modules:WaitForChild("UI"))
 local Util = require(Modules:WaitForChild("Util"))
+
+local peek = Fusion.peek :: (any) -> any -- Its own type trips up the checker
 
 local Preview = {}
 
@@ -25,7 +28,7 @@ local highlight =
 
 local function drawLines(class: string): WireframeHandleAdornment
 	local adornment = Instance.new("WireframeHandleAdornment")
-	adornment.Color3 = UI.Colors.Text
+	adornment.Color3 = Color3.new()
 	adornment.Transparency = 0.6
 	adornment.SizeRelativeOffset = Vector3.yAxis -- The deck's surface
 
@@ -103,7 +106,7 @@ function Preview.Highlight(model: Model?, isAllowed: boolean): ()
 	end
 	highlight.Adornee = model
 	highlight.Enabled = model ~= nil
-	highlight.FillColor = if isAllowed then UI.Colors.Good else UI.Colors.Bad
+	highlight.FillColor = peek(if isAllowed then UI.Colors.Good else UI.Colors.Bad)
 end
 
 function Preview.ShowGhost(data: Grid.Ship, part: Grid.Part, isAllowed: boolean): ()

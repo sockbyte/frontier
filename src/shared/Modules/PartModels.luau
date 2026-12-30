@@ -1,11 +1,12 @@
 --!strict
 --[[
-	Builds the model of a ship part, standing on the origin. Shared, so the client
-	can preview it. All grey-box until there are real models.
+	Builds the model of a ship part, item or tool, standing on the origin. Shared, so
+	the client can preview it. All grey-box until there are real models.
 ]]
 
 local Grid = require(script.Parent:WaitForChild("Grid"))
 local ItemDefs = require(script.Parent:WaitForChild("ItemDefs"))
+local Util = require(script.Parent:WaitForChild("Util"))
 
 local CELL = Grid.CellSize
 local WALL = Grid.FloorHeight
@@ -20,10 +21,15 @@ local PANEL: Look = { Color = Color3.fromRGB(168, 130, 102), Material = Enum.Mat
 local BIRCH: Look = { Color = Color3.fromRGB(205, 189, 145), Material = Enum.Material.Wood }
 local BARK: Look = { Color = Color3.fromRGB(94, 74, 64), Material = Enum.Material.Wood }
 local IRON: Look = { Color = Color3.fromRGB(116, 112, 116), Material = Enum.Material.SmoothPlastic }
+local BLADE: Look = { Color = Color3.fromRGB(196, 200, 208), Material = Enum.Material.SmoothPlastic }
 local STEEL: Look = { Color = Color3.fromRGB(84, 87, 92), Material = Enum.Material.SmoothPlastic }
 local GLASS: Look = { Color = Color3.fromRGB(225, 240, 246), Material = Enum.Material.Glass, Transparency = 0.5 }
 local CLOTH: Look = { Color = Color3.fromRGB(196, 58, 58), Material = Enum.Material.Fabric }
 local LEATHER: Look = { Color = Color3.fromRGB(122, 72, 48), Material = Enum.Material.Leather }
+local RED: Look = { Color = Color3.fromRGB(200, 44, 48), Material = Enum.Material.SmoothPlastic }
+local LEAF: Look = { Color = Color3.fromRGB(84, 132, 62), Material = Enum.Material.SmoothPlastic }
+local STONE: Look = { Color = Color3.fromRGB(104, 100, 104), Material = Enum.Material.Slate }
+local ORE: Look = { Color = Color3.fromRGB(202, 128, 88), Material = Enum.Material.SmoothPlastic }
 local LOOT: Look = { Color = Color3.fromRGB(214, 170, 72), Material = Enum.Material.Plastic }
 
 local PartModels = {}
@@ -138,6 +144,44 @@ local builders: { [string]: (Model) -> () } = {
 		addBeam(model, CELL * 4, 2)
 	end,
 
+	-- Items and tools. The first block is the one that's held.
+	Apple = function(model)
+		(add(model, RED, Vector3.one, 0, 0) :: Part).Shape = Enum.PartType.Ball
+		add(model, BARK, Vector3.new(0.12, 0.4, 0.12), 0, 0.9)
+		add(model, LEAF, Vector3.new(0.4, 0.1, 0.25), 0.2, 1.1)
+	end,
+
+	Rose = function(model)
+		add(model, LEAF, Vector3.new(0.15, 1.4, 0.15), 0, 0)
+		add(model, LEAF, Vector3.new(0.6, 0.1, 0.25), 0, 0.7)
+		add(model, RED, Vector3.new(0.5, 0.5, 0.5), 0, 1.3)
+		add(model, RED, Vector3.new(0.7, 0.3, 0.7), 0, 1.35)
+	end,
+
+	IronOre = function(model)
+		add(model, STONE, Vector3.new(1.2, 0.8, 1), 0, 0)
+		add(model, STONE, Vector3.new(0.8, 0.5, 0.7), -0.1, 0.6)
+		add(model, ORE, Vector3.new(0.35, 0.3, 1.1), 0.25, 0.3)
+		add(model, ORE, Vector3.new(0.3, 0.3, 0.8), -0.2, 0.7)
+		add(model, ORE, Vector3.new(1.3, 0.25, 0.3), 0, 0.15)
+	end,
+
+	ShortSword = function(model)
+		add(model, LEATHER, Vector3.new(0.25, 0.8, 0.25), 0, 0)
+		add(model, STEEL, Vector3.new(1, 0.2, 0.3), 0, 0.8)
+		add(model, BLADE, Vector3.new(0.4, 2.2, 0.12), 0, 1)
+	end,
+
+	Axe = function(model)
+		add(model, PANEL, Vector3.new(0.35, 3.6, 0.35), 0, 0)
+		add(model, IRON, Vector3.new(0.4, 0.9, 1.5), 0, 2.65).CFrame *= CFrame.new(0, 0, -0.5)
+	end,
+
+	Pickaxe = function(model)
+		add(model, PANEL, Vector3.new(0.35, 3.6, 0.35), 0, 0)
+		add(model, IRON, Vector3.new(0.4, 0.4, 3), 0, 2.9)
+	end,
+
 	-- Only pictures, for the menus
 	Hammer = function(model)
 		add(model, PANEL, Vector3.new(0.7, 4, 0.7), 0, 0)
@@ -169,6 +213,26 @@ function PartModels.Create(name: string): Model
 	end
 	model.WorldPivot = CFrame.identity
 	return model
+end
+
+-- The same, to hold in a hand.
+function PartModels.CreateTool(name: string): Tool
+	local tool = Instance.new("Tool")
+	tool.Name = name
+	tool.CanBeDropped = false
+
+	local blocks = PartModels.Create(name):GetChildren() :: { any }
+	local handle = blocks[1]
+	handle.Name = "Handle"
+	for _, block in blocks do
+		if block ~= handle then
+			Util.attach(handle, block, block.CFrame)
+		end
+		block.CanCollide = false
+		block.Anchored = false
+		block.Parent = tool
+	end
+	return tool
 end
 
 return PartModels

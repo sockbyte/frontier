@@ -1,7 +1,7 @@
 --!strict
 --[[
-	The bar at the bottom of the screen, instead of Roblox's: tools, then the
-	inventory and build mode. Tools keep their slot for as long as they're owned.
+	The bar at the bottom of the screen, instead of Roblox's: tools and items, then
+	the inventory and build mode. Slots can be dragged onto each other, and items off it.
 ]]
 
 local Players = game:GetService("Players")
@@ -12,14 +12,19 @@ local Packages = ReplicatedStorage:WaitForChild("Packages")
 local Fusion = require(Packages:WaitForChild("Fusion"))
 local Replion = require(Packages:WaitForChild("Replion"))
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Grid = require(Modules:WaitForChild("Grid"))
+local Hotbar = require(Modules:WaitForChild("Hotbar"))
+local ItemDefs = require(Modules:WaitForChild("ItemDefs"))
+local Stacks = require(Modules:WaitForChild("Stacks"))
 local UI = require(Modules:WaitForChild("UI"))
 local Util = require(Modules:WaitForChild("Util"))
 local BackpackController = require(script.Parent:WaitForChild("BackpackController"))
 local BuildController = require(script.Parent:WaitForChild("BuildController"))
 
+local Children = Fusion.Children
 local peek = Fusion.peek :: (any) -> any -- Its own type trips up the checker
 
-local TOOL_SLOTS = 7
+local TOOL_SLOTS = Stacks.HotbarSlots
 local SLOT_SIZE = UI.HotbarHeight - 8
 local MESSAGE_TIME = 2
 local KEYS: { { Enum.KeyCode } } = {
@@ -41,33 +46,30 @@ local HotbarController = {}
 
 local player = Players.LocalPlayer
 local scope: Scope = Fusion.scoped(Fusion)
-local slots = scope:Value({} :: { [number]: Tool })
 local held = scope:Value(nil :: Tool?)
+local inventory = scope:Value({} :: { Grid.Stack })
 local isWarning = scope:Value(false) -- Whether it says why they can't build
 local warned = 0
 
 local function refresh(): ()
-	local tools: { Tool } = {}
+	local tools: { [string]: Tool } = {}
+	local names: { string } = {} -- In order
 	for _, container in { player:FindFirstChildOfClass("Backpack"), player.Character } :: { any } do
 		for _, child in container:GetChildren() do
 			if child:IsA("Tool") then
-				table.insert(tools, child)
+				tools[child.Name] = child
+				table.insert(names, child.Name)
 			end
 		end
 	end
+	Hotbar.Tools:set(tools)
+	held:set(player.Character and player.Character:FindFirstChildOfClass("Tool"))
 
-	local new: { [number]: Tool } = {}
-	for i, tool in peek(slots) do
-		local index = table.find(tools, tool)
-		if index then
-			new[i] = table.remove(tools, index) :: Tool
+	for _, name in names do
+		if not ItemDefs[name] then
+			Hotbar.Add(name)
 		end
 	end
-	for i = 1, TOOL_SLOTS do
-		new[i] = new[i] or table.remove(tools, 1)
-	end
-	slots:set(new)
-	held:set(player.Character and player.Character:FindFirstChildOfClass("Tool"))
 end
 
 local function watch(container: Instance): ()
@@ -77,7 +79,7 @@ local function watch(container: Instance): ()
 end
 
 local function useTool(index: number): ()
-	local tool = peek(slots)[index]
+	local tool = peek(Hotbar.Tools)[peek(Hotbar.Slots)[index]]
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if not tool or not humanoid then
 		return
@@ -114,29 +116,13 @@ local function press(index: number): ()
 	end
 end
 
--- A copy of a tool's parts, as tools can't be drawn themselves.
-local function copyTool(tool: Tool): Model
-	local model = Instance.new("Model")
-	for _, child in tool:GetChildren() do
-		if child:IsA("BasePart") then
-			local block = child:Clone()
-			block.Parent = model
-			if block.Name == "Handle" then
-				model.PrimaryPart = block
-			end
-		end
-	end
-	model:PivotTo(CFrame.identity)
-	return model
-end
-
 local function keyLabel(scope: Scope, key: string, side: number, selected: any): TextLabel
 	return UI.Label(scope, {
 		AnchorPoint = Vector2.new(side, 0),
 		Position = UDim2.new(side, if side == 0 then 4 else -4, 0, 2),
 		ZIndex = 2,
 		TextColor3 = scope:Computed(function(use: Use)
-			return if use(selected) then UI.Colors.Light else UI.Colors.Heading
+			return use(if use(selected) then UI.Colors.Light else UI.Colors.Heading)
 		end),
 		TextSize = 12,
 		Text = key,
@@ -144,7 +130,7 @@ local function keyLabel(scope: Scope, key: string, side: number, selected: any):
 end
 
 -- Below the slot's labels.
-local function slotIcon(scope: Scope, picture: string | Model): ViewportFrame
+local function slotIcon(scope: Scope, picture: string): ViewportFrame
 	local icon = UI.Icon(scope, picture)
 	scope:Hydrate(icon)({
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -154,27 +140,60 @@ local function slotIcon(scope: Scope, picture: string | Model): ViewportFrame
 	return icon
 end
 
-local function createSlot(index: number, selected: any, children: any): TextButton
-	return UI.Button(scope, { LayoutOrder = index, Size = UDim2.fromOffset(SLOT_SIZE, SLOT_SIZE) }, function()
-		press(index)
-	end, selected, { keyLabel(scope, tostring(index), 0, selected), children } :: any)
+local function createSlot(index: number, selected: any, onClick: (() -> ())?, children: any): TextButton
+	local props = { LayoutOrder = index, Size = UDim2.fromOffset(SLOT_SIZE, SLOT_SIZE) }
+	return UI.Button(
+		scope,
+		props,
+		onClick,
+		selected,
+		{ keyLabel(scope, tostring(index), 0, selected), children } :: any
+	)
 end
 
 local function createToolSlot(index: number): TextButton
-	local tool = scope:Computed(function(use: Use): Tool?
-		return use(slots)[index]
+	-- On its own, so the icon is only rebuilt when the tool changes
+	local name = scope:Computed(function(use: Use): string?
+		local current = use(Hotbar.Slots)[index]
+		return if use(Hotbar.Tools)[current] then current else nil
 	end)
 	local isHeld = scope:Computed(function(use: Use)
-		return use(tool) ~= nil and use(tool) == use(held)
+		local tool = use(held)
+		return tool ~= nil and tool.Name == use(name)
 	end)
-	return createSlot(
-		index,
-		isHeld,
+	local count = scope:Computed(function(use: Use)
+		local sum = 0
+		for _, stack in use(inventory) do
+			sum += if stack.N == use(name) then stack.Q else 0
+		end
+		return sum
+	end)
+	return createSlot(index, isHeld, nil, {
 		scope:Computed(function(use: Use, scope: Scope): any
-			local current = use(tool)
-			return current and slotIcon(scope, copyTool(current))
-		end)
-	)
+			local current = use(name)
+			return current and slotIcon(scope, current)
+		end),
+		UI.Tag(scope, {
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, -2, 1, -2),
+			TextSize = 11,
+			Text = count,
+			Visible = scope:Computed(function(use: Use)
+				return use(count) > 1
+			end),
+			[Children] = { UI.Corner(scope), UI.Padding(scope, 4, 1) },
+		}),
+		UI.Zone(scope, index),
+		UI.Drag(scope, name, function()
+			useTool(index)
+		end, function(dragged: string, zone: any)
+			if typeof(zone) == "number" then
+				Hotbar.Place(dragged, zone)
+			elseif ItemDefs[dragged] then
+				Hotbar.Remove(dragged)
+			end
+		end),
+	})
 end
 
 -- Greyed out while there's a `problem`, which is state.
@@ -188,7 +207,9 @@ local function createMenuSlot(index: number, menu: string, picture: string, key:
 			return if use(problem) then 0.75 else 0
 		end),
 	})
-	return createSlot(index, isOpen, { icon, keyLabel(scope, key, 1, isOpen) })
+	return createSlot(index, isOpen, function()
+		press(index)
+	end, { icon, keyLabel(scope, key, 1, isOpen) })
 end
 
 function HotbarController:Start(): ()
@@ -202,16 +223,6 @@ function HotbarController:Start(): ()
 		Util.createAction(context, `Slot{i}`, keys).Pressed:Connect(function()
 			press(i)
 		end)
-	end
-
-	player.ChildAdded:Connect(function(child: Instance)
-		if child:IsA("Backpack") then
-			watch(child)
-		end
-	end)
-	player.CharacterAdded:Connect(watch)
-	for _, container in { player:FindFirstChildOfClass("Backpack"), player.Character } :: { any } do
-		watch(container)
 	end
 
 	local buttons: { Instance } = {}
@@ -236,7 +247,22 @@ function HotbarController:Start(): ()
 	});
 
 	-- Not until they've picked a save
-	(Replion.Client :: any):AwaitReplion("PlayerData", function()
+	(Replion.Client :: any):AwaitReplion("PlayerData", function(data: Replion.ClientReplion)
+		Hotbar.Slots:set(data:Get("Hotbar"))
+		inventory:set(data:Get("Inventory"))
+		data:OnChange("Inventory", function(new: { Grid.Stack })
+			inventory:set(new)
+		end)
+		player.ChildAdded:Connect(function(child: Instance)
+			if child:IsA("Backpack") then
+				watch(child)
+			end
+		end)
+		player.CharacterAdded:Connect(watch)
+		for _, container in { player:FindFirstChildOfClass("Backpack"), player.Character } :: { any } do
+			watch(container)
+		end
+
 		context.Parent = ReplicatedStorage
 		UI.Screen(scope, "Hotbar", {
 			UI.Bar(scope, {

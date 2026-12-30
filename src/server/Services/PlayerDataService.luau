@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Util = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Util"))
 local Grid = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Grid"))
+local Stacks = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Stacks"))
 local VoyageDefs = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("VoyageDefs"))
 local ProfileNetworking = require(ReplicatedStorage:WaitForChild("Network"):WaitForChild("ProfileNetworking"))
 local Signal = require(game:GetService("ReplicatedStorage"):WaitForChild("Packages"):WaitForChild("Signal"))
@@ -70,6 +71,7 @@ export type SlotData = {
 	Race: string,
 	Lunari: number,
 	Inventory: { Grid.Stack },
+	Hotbar: { string }, -- What's in each slot, or "" (see HotbarService)
 	Ship: Grid.Ship,
 	Voyage: VoyageDefs.Voyage, -- Only used while this player is the captain
 	Mail: Mail,
@@ -95,6 +97,7 @@ local SLOT_DATA_TEMPLATE: SlotData = {
 		{ N = "ShortSword", Q = 1 },
 		{ N = "Apple", Q = 2 },
 	},
+	Hotbar = table.create(Stacks.HotbarSlots, ""),
 	Ship = { Class = "Sloop", Materials = {}, Builders = {}, Parts = {} },
 	Voyage = VoyageDefs.Docked,
 	Mail = { Sent = 0, Outbox = {}, Received = {} },

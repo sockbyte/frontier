@@ -136,8 +136,9 @@ Inspired by Lithmere's open-water travel, with a seamless visual arrival at the 
   - **Minor** finds (flowers, ores) go in the backpack, and can be stored in crates/chests on the ship.
   - **Major** finds (torches, treasures) are carried by hand and have to be placed on the ship.
   - Chopped trees drop square logs. A player can carry up to 3, and loading them on the ship adds to its building wood.
-  - A hotbar has 7 slots for tools, then the inventory (8 or I) and build mode (9 or B). Build is greyed out off the ship, and pressing it says why.
-  - Opening a chest splits the inventory in two, with the chest below. Clicking an item moves it across.
+  - A hotbar has 7 slots for tools and backpack items, which can be held, then the inventory (8 or I) and build mode (9 or B). Build is greyed out off the ship, and pressing it says why.
+  - Opening a chest splits the inventory in two, with the chest below. Clicking an item moves it across, or adds it to the hotbar if no chest is open.
+  - Items can also be dragged between the backpack, chest and hotbar, or off the hotbar to clear a slot. The layout is saved.
   - The player inventory isn't fully settled yet.
 - **Crews & Loot Split:**
   - The captain picks the crew from whoever is aboard when they launch.

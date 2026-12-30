@@ -81,7 +81,7 @@ local function createTile(tileScope: typeof(scope), key: string, entry: Entry): 
 		UI.Tag(tileScope, {
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.new(1, -4, 0, 4),
-			BackgroundColor3 = UI.Colors.Text,
+			BackgroundColor3 = UI.Colors.Heading,
 			Text = entry.Q,
 		}),
 	})

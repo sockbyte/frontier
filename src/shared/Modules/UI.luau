@@ -21,6 +21,8 @@ local TAB_HEIGHT = 60
 local FOOTER_HEIGHT = 76
 local TILE_SIZE = 82
 local WINDOW_SIZE = Vector2.new(382, 720) -- At most, which fits four tiles in a row
+local DRAG_SIZE = 56
+local DRAG_DISTANCE = 6 -- Less than this is a click
 
 type Scope = Fusion.Scope<typeof(Fusion)>
 type Use = (any) -> any -- Fusion's own type trips up the checker
@@ -32,22 +34,33 @@ UI.Gap = 6
 UI.HotbarHeight = 56
 UI.ToolSize = 44
 
+local shared: Scope = Fusion.scoped(Fusion)
+
+UI.IsDark = shared:Value(false)
+
+local function themed(light: Color3, dark: Color3): any
+	return shared:Computed(function(use: Use)
+		return if use(UI.IsDark) then dark else light
+	end)
+end
+
+-- All state, so menus follow the theme
 UI.Colors = {
-	Panel = Color3.fromRGB(239, 238, 244),
-	Tile = Color3.fromRGB(224, 224, 226),
-	Footer = Color3.fromRGB(214, 214, 217),
-	Accent = Color3.fromRGB(255, 122, 51),
-	Text = Color3.fromRGB(38, 38, 42),
-	Heading = Color3.fromRGB(140, 140, 148),
-	Light = Color3.new(1, 1, 1), -- Text on the colors
-	Good = Color3.fromRGB(10, 184, 88),
-	Bad = Color3.fromRGB(224, 92, 92),
+	Panel = themed(Color3.fromRGB(239, 238, 244), Color3.fromRGB(34, 34, 39)),
+	Tile = themed(Color3.fromRGB(224, 224, 226), Color3.fromRGB(52, 52, 59)),
+	Footer = themed(Color3.fromRGB(214, 214, 217), Color3.fromRGB(25, 25, 29)),
+	Text = themed(Color3.fromRGB(38, 38, 42), Color3.fromRGB(236, 236, 241)),
+	Heading = shared:Value(Color3.fromRGB(140, 140, 148)),
+	Accent = shared:Value(Color3.fromRGB(255, 122, 51)),
+	Light = shared:Value(Color3.new(1, 1, 1)), -- Text on the colors
+	Good = shared:Value(Color3.fromRGB(10, 184, 88)),
+	Bad = shared:Value(Color3.fromRGB(224, 92, 92)),
 }
 
 UI.Font = Font.fromEnum(Enum.Font.GothamMedium)
 
 -- The name of the open menu. They share a place on the screen, so there's only one.
-UI.Menu = Fusion.scoped(Fusion):Value(nil :: string?)
+UI.Menu = shared:Value(nil :: string?)
 
 function UI.CloseMenu(name: string): ()
 	if Fusion.peek(UI.Menu :: any) == name then
@@ -124,15 +137,15 @@ function UI.Tag(scope: Scope, props: Props): TextLabel
 end
 
 -- `selected` can be state, and `children` goes on top of the button.
-function UI.Button(scope: Scope, props: Props, onClick: () -> (), selected: any?, children: any?): TextButton
+function UI.Button(scope: Scope, props: Props, onClick: (() -> ())?, selected: any?, children: any?): TextButton
 	return new(scope, "TextButton", {
 		Size = UDim2.fromOffset(56, 56),
 		BackgroundColor3 = scope:Computed(function(use: Use)
-			return if use(selected) then UI.Colors.Accent else UI.Colors.Tile
+			return use(if use(selected) then UI.Colors.Accent else UI.Colors.Tile)
 		end),
 		Text = "",
 		TextColor3 = scope:Computed(function(use: Use)
-			return if use(selected) then UI.Colors.Light else UI.Colors.Text
+			return use(if use(selected) then UI.Colors.Light else UI.Colors.Text)
 		end),
 		TextSize = 16,
 		FontFace = UI.Font,
@@ -179,7 +192,7 @@ function UI.Icon(scope: Scope, picture: string | Model, isTurning: boolean?): Vi
 end
 
 -- A picture with its name below. `name` can be state, and the tile's gone while it's nil.
-function UI.Tile(scope: Scope, props: Props, name: any, onClick: () -> (), children: any?): Frame
+function UI.Tile(scope: Scope, props: Props, name: any, onClick: (() -> ())?, children: any?): Frame
 	props.Size = UDim2.fromOffset(TILE_SIZE, TILE_SIZE)
 	return scope:New("Frame")({
 		Name = props.Name,
@@ -217,13 +230,94 @@ function UI.Tile(scope: Scope, props: Props, name: any, onClick: () -> (), child
 	}) :: Frame
 end
 
--- An orange outline for a tile, while `isShown`.
+-- An accent outline for a tile, while `isShown`.
 function UI.Outline(scope: Scope, isShown: any): Instance
 	return scope:New("UIStroke")({
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 		Color = UI.Colors.Accent,
 		Thickness = 2,
 		Enabled = isShown,
+	})
+end
+
+local hovered = shared:Value(nil :: (string | number)?) -- The zone something's being dragged over
+
+-- Lets things be dropped on its parent, outlined while they would be.
+function UI.Zone(scope: Scope, id: string | number): Instance
+	local outline = UI.Outline(
+		scope,
+		scope:Computed(function(use: Use)
+			return use(hovered) == id
+		end)
+	)
+	outline.Name = "Zone"
+	outline:SetAttribute("Id", id)
+	return outline
+end
+
+local function getZone(position: Vector2): any
+	local gui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui") :: PlayerGui
+	for _, object in gui:GetGuiObjectsAtPosition(position.X, position.Y) do
+		local zone = object:FindFirstChild("Zone")
+		if zone then
+			return zone:GetAttribute("Id")
+		end
+	end
+	return nil
+end
+
+-- Lets its parent be dragged to a zone. `name` is state, what's drawn at the cursor.
+-- `onDrop` gets the zone's id, or nil if there's none. Its parent no longer gets clicks,
+-- so they go to `onClick`.
+function UI.Drag(
+	scope: Scope,
+	name: any,
+	onClick: (name: string) -> (),
+	onDrop: (name: string, zone: any) -> ()
+): Instance
+	local start: Vector2, dragged: string?
+	local dragScope: Scope?
+	local position = scope:Value(Vector2.zero)
+
+	return scope:New("UIDragDetector")({
+		ResponseStyle = Enum.UIDragDetectorResponseStyle.CustomOffset, -- Only the picture moves
+		[OnEvent("DragStart") :: any] = function(input: Vector2)
+			start, dragged = input, Fusion.peek(name)
+		end,
+		[OnEvent("DragContinue") :: any] = function(input: Vector2)
+			position:set(input)
+			if dragScope then
+				hovered:set(getZone(input))
+			elseif dragged and (input - start).Magnitude > DRAG_DISTANCE then
+				local new: Scope = (scope :: any):innerScope()
+				dragScope = new
+				local icon = UI.Icon(new, dragged)
+				new:Hydrate(icon)({
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Size = UDim2.fromOffset(DRAG_SIZE, DRAG_SIZE),
+					Position = new:Computed(function(use: Use)
+						local current = use(position)
+						return UDim2.fromOffset(current.X, current.Y)
+					end),
+				})
+				UI.Screen(new, "Drag", icon).DisplayOrder = 1
+			end
+		end,
+		[OnEvent("DragEnd") :: any] = function(input: Vector2)
+			local ended = dragScope
+			if ended then
+				dragScope = nil
+				(ended :: any):doCleanup()
+				hovered:set(nil)
+			end
+			if not dragged or dragged ~= Fusion.peek(name) then
+				return -- It changed on the way
+			elseif ended then
+				onDrop(dragged, getZone(input))
+			else
+				onClick(dragged)
+			end
+		end,
 	})
 end
 
@@ -274,7 +368,7 @@ end
 -- `picture` is the item or part to draw on it, in one color. `isOpen` can be state.
 function UI.Tab(scope: Scope, name: string, picture: string, isOpen: any, onClick: (() -> ())?): TextButton
 	local color = scope:Computed(function(use: Use)
-		return if use(isOpen) then UI.Colors.Light else UI.Colors.Accent
+		return use(if use(isOpen) then UI.Colors.Light else UI.Colors.Accent)
 	end)
 
 	local icon = UI.Icon(scope, picture)
@@ -297,7 +391,7 @@ function UI.Tab(scope: Scope, name: string, picture: string, isOpen: any, onClic
 				return if use(isOpen) then 0 else 1
 			end),
 		},
-		onClick or function() end,
+		onClick,
 		isOpen,
 		{
 			icon,

@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local PartModels = require(Modules:WaitForChild("PartModels"))
 local ToolDefs = require(Modules:WaitForChild("ToolDefs"))
 local Util = require(Modules:WaitForChild("Util"))
 local ResourceService = require(script.Parent:WaitForChild("ResourceService"))
@@ -11,12 +12,6 @@ local ResourceService = require(script.Parent:WaitForChild("ResourceService"))
 local STARTING_TOOLS = { "Axe", "Pickaxe" }
 local SWING_DELAY = 0.2 -- Until the blade lands
 local REACH = 4
-
--- Grey-box heads until there are real models: size, and how far forward they sit
-local HEADS: { [string]: { Vector3 | number } } = {
-	Axe = { Vector3.new(0.4, 0.9, 1.5), -0.5 },
-	Pickaxe = { Vector3.new(0.4, 0.4, 3), 0 },
-}
 
 local ToolService = {}
 
@@ -46,25 +41,8 @@ end
 
 local function createTool(player: Player, name: string): Tool
 	local def = ToolDefs[name]
-	local tool = Instance.new("Tool")
-	tool.Name = name
-	tool.CanBeDropped = false
+	local tool = PartModels.CreateTool(name)
 	tool.Grip = CFrame.new(0, -1, 0)
-
-	local handle = Instance.new("Part")
-	handle.Name = "Handle"
-	handle.Size = Vector3.new(0.35, 3.6, 0.35)
-	handle.Color = Color3.fromRGB(163, 122, 78)
-	handle.CanCollide = false
-	handle.Parent = tool
-
-	local head = Instance.new("Part")
-	head.Name = "Head"
-	head.Size = HEADS[def.Kind][1] :: Vector3
-	head.Color = Color3.fromRGB(120, 128, 138)
-	head.CanCollide = false
-	Util.attach(handle, head, handle.CFrame * CFrame.new(0, 1.3, HEADS[def.Kind][2] :: number))
-	head.Parent = tool
 
 	local lastSwing = 0
 	tool.Activated:Connect(function()

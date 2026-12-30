@@ -1,5 +1,5 @@
 --!strict
--- What can be sold: anything in ItemDefs. Items with the same key sell as one entry.
+-- What can be sold: anything in ItemDefs with a value. Items with the same key sell as one entry.
 
 local Grid = require(script.Parent:WaitForChild("Grid"))
 local ItemDefs = require(script.Parent:WaitForChild("ItemDefs"))
@@ -19,7 +19,8 @@ end
 
 -- Returns nil if the item can't be sold.
 function Loot.GetKey(name: string, crew: VoyageDefs.Crew?): string?
-	return if ItemDefs[name] then `{name} {Loot.GetCrewKey(crew)}` else nil
+	local def = ItemDefs[name]
+	return if def and def.Value > 0 then `{name} {Loot.GetCrewKey(crew)}` else nil
 end
 
 -- Leave out `key` to match everything that can be sold.

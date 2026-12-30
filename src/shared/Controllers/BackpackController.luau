@@ -1,8 +1,8 @@
 --!strict
 --[[
 	The inventory, which makes room below it for the chest a player has open. Clicking
-	a stack moves it to the other one. Both show replicated data, so they're always
-	up to date.
+	a stack moves it to the other one, or to the hotbar if there's no chest, and it can
+	be dragged to any of them. Both show replicated data, so they're always up to date.
 ]]
 
 local Players = game:GetService("Players")
@@ -15,6 +15,7 @@ local Fusion = require(Packages:WaitForChild("Fusion"))
 local Replion = require(Packages:WaitForChild("Replion"))
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Grid = require(Modules:WaitForChild("Grid"))
+local Hotbar = require(Modules:WaitForChild("Hotbar"))
 local ItemDefs = require(Modules:WaitForChild("ItemDefs"))
 local PartDefs = require(Modules:WaitForChild("PartDefs"))
 local Ships = require(Modules:WaitForChild("Ships"))
@@ -55,13 +56,19 @@ local function canReach(block: BasePart): boolean
 		and (block.Position - character:GetPivot().Position).Magnitude <= REACH
 end
 
--- `stacks` is state.
+-- Moves a stack into or out of the open chest, or all of them without an index.
+local function move(isStoring: boolean, index: number?): ()
+	ChestNetworking.Move:FireServer(peek(openChest).Parent.Name, isStoring, index)
+end
+
+-- `stacks` is state. `onDrop` gets the zone a stack was dragged to (see UI.Drag).
 local function createStacks(
 	scope: Scope,
 	title: string,
 	slots: number,
 	stacks: any,
-	onClick: (index: number) -> ()
+	onClick: (index: number, name: string) -> (),
+	onDrop: (index: number, name: string, zone: any) -> ()
 ): Frame
 	local tiles = {}
 	for i = 1, slots do
@@ -85,11 +92,14 @@ local function createStacks(
 			scope,
 			{ LayoutOrder = i, Modal = true, [OnEvent("MouseEnter") :: any] = focus }, -- Modal frees the mouse in first person
 			name,
-			function()
-				focus()
-				onClick(i)
-			end,
+			nil,
 			{
+				UI.Drag(scope, name, function(clicked: string)
+					focus()
+					onClick(i, clicked)
+				end, function(dragged: string, zone: any)
+					onDrop(i, dragged, zone)
+				end),
 				UI.Outline(
 					scope,
 					scope:Computed(function(use: Use)
@@ -144,13 +154,19 @@ local function createChest(scope: Scope, block: BasePart): { Instance }
 			BackgroundColor3 = UI.Colors.Footer,
 			BorderSizePixel = 0,
 		}),
-		UI.Scroll(
-			scope,
-			{ Position = UDim2.new(0, 0, 0.5, 1), Size = UDim2.new(1, 0, 0.5, -1) },
+		UI.Scroll(scope, { Position = UDim2.new(0, 0, 0.5, 1), Size = UDim2.new(1, 0, 0.5, -1) }, {
+			UI.Zone(scope, "Chest"),
 			createStacks(scope, part.N, PartDefs[part.N].Slots :: number, items, function(index)
-				ChestNetworking.Move:FireServer(key, false, index)
-			end)
-		),
+				move(false, index)
+			end, function(index, name, zone)
+				if zone == "Backpack" then
+					move(false, index)
+				elseif typeof(zone) == "number" then
+					move(false, index)
+					Hotbar.Place(name, zone)
+				end
+			end),
+		}),
 	}
 end
 
@@ -158,7 +174,7 @@ end
 local function createTools(): Frame
 	local function moveAll(order: number, text: string, isStoring: boolean): TextButton
 		return UI.Tool(scope, { LayoutOrder = order, Text = text, TextSize = 24 }, function()
-			ChestNetworking.Move:FireServer(peek(openChest).Parent.Name, isStoring)
+			move(isStoring)
 		end)
 	end
 	return UI.Bar(scope, {
@@ -176,20 +192,26 @@ local function createMenu(data: Replion.ClientReplion): ()
 	end)
 
 	local body = {
-		UI.Scroll(
-			scope,
-			{
-				Size = scope:Computed(function(use: Use)
-					return if use(openChest) then UDim2.new(1, 0, 0.5, -1) else UDim2.fromScale(1, 1)
-				end),
-			},
-			createStacks(scope, "Backpack", Stacks.BackpackSlots, backpack, function(index)
-				local block = peek(openChest)
-				if block then
-					ChestNetworking.Move:FireServer(block.Parent.Name, true, index)
+		UI.Scroll(scope, {
+			Size = scope:Computed(function(use: Use)
+				return if use(openChest) then UDim2.new(1, 0, 0.5, -1) else UDim2.fromScale(1, 1)
+			end),
+		}, {
+			UI.Zone(scope, "Backpack"),
+			createStacks(scope, "Backpack", Stacks.BackpackSlots, backpack, function(index, name)
+				if peek(openChest) then
+					move(true, index)
+				else
+					Hotbar.Add(name)
 				end
-			end)
-		),
+			end, function(index, name, zone)
+				if zone == "Chest" then
+					move(true, index)
+				elseif typeof(zone) == "number" then
+					Hotbar.Place(name, zone)
+				end
+			end),
+		}),
 		scope:Computed(function(use: Use, scope: Scope): any
 			local block = use(openChest)
 			return block and createChest(scope, block)
@@ -201,7 +223,7 @@ local function createMenu(data: Replion.ClientReplion): ()
 	end)
 	local details = UI.Details(scope, item, function(scope: Scope, name: string): any
 		local def = ItemDefs[name]
-		return def and UI.Label(scope, { Text = `🌙 {def.Value}` })
+		return if def and def.Value > 0 then UI.Label(scope, { Text = `🌙 {def.Value}` }) else nil
 	end)
 
 	UI.Screen(scope, MENU, {

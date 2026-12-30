@@ -99,7 +99,7 @@ local function tile(scope: Scope, state: State, actions: Actions, name: string, 
 		UI.Tag(scope, {
 			BackgroundColor3 = scope:Computed(function(use: Use)
 				local ship = use(state.Ship)
-				return if ship and Grid.CanAfford(ship, name) then UI.Colors.Good else UI.Colors.Bad
+				return use(if ship and Grid.CanAfford(ship, name) then UI.Colors.Good else UI.Colors.Bad)
 			end),
 			Text = tostring(PartDefs[name].Cost.Wood),
 		}),

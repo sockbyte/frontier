@@ -10,6 +10,7 @@ local STACK_SIZE = 20
 local Stacks = {}
 
 Stacks.BackpackSlots = 12
+Stacks.HotbarSlots = 7
 
 -- Adds as much of `new` as fits in this many slots, and returns how much didn't.
 function Stacks.Add(stacks: { Grid.Stack }, new: Grid.Stack, slots: number): number
