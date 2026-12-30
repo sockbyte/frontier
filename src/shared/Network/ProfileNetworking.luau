@@ -3,9 +3,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Packages.Net)
-local Packet = require(ReplicatedStorage.Packages.Packet)
-
-export type Packet = Packet.Packet
 
 local remotes = {
 	-- Requests (Client → Server)

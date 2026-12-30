@@ -28,7 +28,7 @@ Iris:Connect(function()
 	end
 end)
 
-SessionNetworking.NewState.OnClientEvent:Connect(function(newState: string)
+SessionNetworking.NewState:Connect(function(newState: string)
 	if newState == "Loading" then
 		isWindowOpen:set(true)
 	else

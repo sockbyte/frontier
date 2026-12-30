@@ -35,7 +35,7 @@ type Promise<T> = {
 }
 
 -- ════════════════════════════════════════════════════════════════
--- TYPE DEFINITIONS (mirrors Packet API)
+-- TYPE DEFINITIONS
 -- ════════════════════════════════════════════════════════════════
 
 Net.String = t.string

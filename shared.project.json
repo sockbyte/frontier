@@ -12,7 +12,6 @@
         "ConfigurableComponent": { "$path": "src/packages/ConfigurableComponent.luau" },
         "Core": { "$path": "src/packages/Core.luau" },
         "Net": { "$path": "src/packages/Net.luau" },
-        "Packet": { "$path": "src/packages/Packet" },
         "t": { "$path": "src/packages/t.luau" }
       },
 

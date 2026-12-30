@@ -1,6 +1,6 @@
-# Lithmere Workflow Guide
+# Frontier Workflow Guide
 
-A quick start for working on Lithmere with Rojo. Read this once top to bottom,
+A quick start for working on Frontier with Rojo. Read this once top to bottom,
 then use the [cheat sheet](CHEATSHEET.md) for day-to-day commands.
 
 ---
@@ -123,13 +123,13 @@ src/
     Controllers/     client controllers (Core modules)
     LocalScripts/
     Modules/         shared utility modules
-    Network/         packet/remote definitions
+    Network/         remote definitions
   server/          → ServerScriptService    (every place)
     Components/      server components
     Modules/
     Scripts/
     Services/        server services (Core modules)
-  packages/        → ReplicatedStorage.Packages  (our own libraries: Core, Net, Packet, ...)
+  packages/        → ReplicatedStorage.Packages  (our own libraries: Core, Net, ...)
   places/
     <place>/       code for ONE place only
       ServerScriptService/
@@ -266,19 +266,6 @@ Use `TeleportService` with the target place's **place ID**, found in Asset
 Manager → Places → right-click → Copy ID. Keep the IDs in one shared module
 (e.g. `src/shared/Modules/PlaceIds.luau`) so every place uses the same values.
 
-### Import scripts from an existing place file
-
-If a place already has scripts written in Studio, pull them into the repo
-(commit first, because this overwrites the place's folders):
-
-```bash
-lune run import ~/Downloads/lobby.rbxl lobby
-```
-
-This imports the place's own code into `src/places/<name>/`. Shared code isn't
-imported (it lives in `src/shared` / `src/server`, synced into
-`ServerStorage.SharedDev`), so move any scripts that every place needs there by hand.
-
 ---
 
 ## 7. Testing and releasing
@@ -288,15 +275,14 @@ asset, and every place loads it when a server starts. **You never open the
 places to ship a shared change.** Place-only code (`src/places/<name>/`) is
 still published with that place from Studio, as before.
 
-There are two channels:
+The asset ID lives in `src/bootstrap/SharedLoader/SharedConfig.luau`, as the
+`stable` channel.
 
-| Channel | Loaded by |
-| --- | --- |
-| `beta` | `Dev_Place` only |
-| `stable` | every other place |
-
-The asset IDs and the beta place list live in
-`src/bootstrap/SharedLoader/SharedConfig.luau`.
+**Optional: a test place.** There's also a `beta` channel for trying shared code
+on live servers first. No place uses it yet. To set one up, add the test place's
+ID to `BetaPlaces` in `SharedConfig.luau` and publish that place. It then loads
+whatever you `publish-shared beta`, and stable only accepts commits that have
+been on beta.
 
 ### Testing changes
 
@@ -311,19 +297,18 @@ as you save, and a playtest runs exactly what's on disk, shared code included.
 **Pushing to `main` is safe, even half-finished work.** A push only backs the
 code up and runs the GitHub check. Nothing reaches players until you publish:
 
-- **Shared code** only goes live through `publish-shared`, and stable refuses
-  any commit that wasn't on beta first.
+- **Shared code** only goes live through `publish-shared`.
 - **Place code** only goes live when you publish that place from Studio.
 
 **When it's ready for a live server:**
 
 | Change | How it goes live |
 | --- | --- |
-| Shared code | `publish-shared beta`, test in `Dev_Place`, then `publish-shared stable` |
+| Shared code | `publish-shared stable` |
 | Place-only code | Publish that place from Studio. It's live for players straight away |
 
-Place-only code has no beta step (it only exists in that one place), so the
-Studio playtest is the test: make it a thorough one, with a multi-client test.
+Either way the Studio playtest is the test, so make it a thorough one, with a
+multi-client test.
 
 ### Shipping a shared change
 
@@ -334,24 +319,11 @@ Studio playtest is the test: make it a thorough one, with a multi-client test.
    ```bash
    lune run check
    ```
-3. Publish to beta, then test on a live `Dev_Place` server:
-   ```bash
-   lune run publish-shared beta
-   ```
-   `Dev_Place` is a subplace, so you can't join it from the website. Join the
-   game, press F9, switch to **Server**, and teleport yourself from the
-   command line at the bottom:
-   ```lua
-   game:GetService("TeleportService"):TeleportAsync(93801053180686, { game.Players.YourName })
-   ```
-   In `Dev_Place`'s server log, look for
-   `[SharedLoader] Loaded shared code: beta <commit>`.
-4. Publish the same commit to everyone (only from `main`, and only a commit
-   that already went to beta):
+3. Publish it (only from `main`):
    ```bash
    lune run publish-shared stable
    ```
-5. Push the release tags it created: `git push --tags`.
+4. Push the release tags it created: `git push --tags`.
 
 New servers pick it up straight away. Servers that are already running keep the
 old version until they shut down.
@@ -375,10 +347,8 @@ until you run `publish-shared`. So:
 
 - **Commit** whenever a step works in a Studio playtest (and push, so GitHub
   runs the check and you have a backup).
-- **Publish beta** when you want to see a batch of commits on a live server.
-  Publishing needs everything committed, which is why small commits help.
-- **Publish stable** when beta looks good. It ships the commit you tested on
-  beta; if you've committed anything since, publish beta again first.
+- **Publish stable** when a batch of commits is ready for players. Publishing
+  needs everything committed, which is why small commits help.
 
 ### Branches
 
@@ -394,8 +364,7 @@ git switch main                    # go back to main
 git merge --ff-only my-change      # bring the finished branch into main
 ```
 
-You can `publish-shared beta` from a branch. Stable only publishes from `main`,
-so merge first, then publish stable.
+Stable only publishes from `main`, so merge first, then publish.
 
 ### Don't break the places
 
@@ -408,11 +377,11 @@ that's live right now:
 3. **Remove** the old one later. `lune run check` tells you if any place still uses it.
 
 `lune run check` catches removed modules and functions, and wrong arguments, in
-any place. It doesn't catch behaviour changes; that's what beta is for.
+any place. It doesn't catch behaviour changes, so playtest those.
 
 **Player data** is the riskiest part: code can be rolled back, data written by a
 bug can't. Only add fields to saved data; never rename or remove one without
-migration code, and test data changes in `Dev_Place` first.
+migration code, and playtest data changes in Studio first.
 
 ### Something broke: roll back
 
@@ -468,7 +437,7 @@ Third-party libraries come from [Wally](https://wally.run).
 The `Packages/` and `ServerPackages/` folders are generated and not committed.
 After cloning or pulling, run `lune run install` again.
 
-Our own libraries (Core, Net, Packet, ...) live in `src/packages/` and are
+Our own libraries (Core, Net, ...) live in `src/packages/` and are
 committed like normal code.
 
 ---

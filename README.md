@@ -1,4 +1,4 @@
-# Lithmere
+# Frontier
 
 ## Layout
 
@@ -12,14 +12,14 @@ shared.project.json           the shared module (src/shared + src/server + src/p
 src/
   bootstrap/   SharedLoader: copies the shared module into place when a server starts
   packages/    vendored/custom packages, mounted into ReplicatedStorage.Packages
-               next to the Wally ones (Core, Net, Packet, ConfigurableComponent, t)
+               next to the Wally ones (Core, Net, ConfigurableComponent, t)
   shared/      ReplicatedStorage.*         shared by every place
   server/      ServerScriptService.*       shared by every place
   places/
     <place>/
       ReplicatedStorage/       place-only children of ReplicatedStorage
       ServerScriptService/     place-only server code (ServerRuntime lives here)
-      ServerStorage/           place-only ServerStorage code (e.g. Archive)
+      ServerStorage/           place-only ServerStorage code
       StarterPlayerScripts/    place-only client code (ClientRuntime lives here)
 
 wally.toml     Wally packages -> Packages/ (shared) and ServerPackages/ (server)

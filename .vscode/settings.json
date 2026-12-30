@@ -3,7 +3,7 @@
 	"luau-lsp.sourcemap.enabled": true,
 	"luau-lsp.sourcemap.autogenerate": true,
 	"luau-lsp.sourcemap.rojoProjectFile": "sourcemap.project.json",
-	"luau-lsp.ignoreGlobs": ["**/_Index/**", "**/Archive/**"],
+	"luau-lsp.ignoreGlobs": ["**/_Index/**"],
 	"[luau]": {
 		"editor.defaultFormatter": "JohnnyMorganz.stylua"
 	}

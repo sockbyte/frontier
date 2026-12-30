@@ -12,7 +12,7 @@
 		   + that place's code), so a shared change that breaks any place's code
 		   is caught here instead of on live servers. Any type error fails.
 
-	Third-party packages and the unused Archive are skipped.
+	Third-party packages are skipped.
 ]]
 
 local fs = require("@lune/fs")
@@ -25,7 +25,7 @@ local RuntimeProject = require("./lib/runtime-project")
 local DEFINITIONS_URL =
 	"https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/1.70.1/scripts/globalTypes.None.d.luau"
 local DEFINITIONS_PATH = "build/globalTypes.None.d.luau"
-local IGNORED = { "Packages/**", "ServerPackages/**", "DevPackages/**", "src/packages/**", "**/Archive/**" }
+local IGNORED = { "Packages/**", "ServerPackages/**", "DevPackages/**", "src/packages/**" }
 
 local failures: { string } = {}
 

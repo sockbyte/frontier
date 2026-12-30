@@ -4,8 +4,8 @@
 	servers keep the version they started with.
 
 	Usage:
-		lune run publish-shared beta                     -- check, build, upload to beta (Dev_Place)
-		lune run publish-shared stable                   -- same build to every other place
+		lune run publish-shared beta                     -- check, build, upload to beta (test places)
+		lune run publish-shared stable                   -- same, to every other place
 		lune run publish-shared versions <channel>       -- list recent uploads
 		lune run publish-shared rollback <channel> <n>   -- make version n the latest again
 		lune run publish-shared create <channel> --group <id> | --user <id>
@@ -20,8 +20,8 @@
 	Rules:
 		- The working tree must be clean, so every upload matches a commit.
 		- `lune run check` must pass.
-		- stable only publishes a commit that's already been published to beta,
-		  and only from main.
+		- stable only publishes from main. Once SharedConfig.BetaPlaces has a test
+		  place, the commit must have been published to beta first too.
 		- Each upload is tagged in git as shared-<channel>-v<version>.
 		  Push tags with: git push --tags
 ]]
@@ -200,8 +200,8 @@ local function publish(channel: string)
 		if git({ "rev-parse", "--abbrev-ref", "HEAD" }) ~= "main" then
 			fail("Publish stable from main.")
 		end
-		local tags = git({ "tag", "--points-at", "HEAD" })
-		if not tags:match("shared%-beta%-v%d+") then
+		local hasBeta = next(SharedConfig.BetaPlaces) ~= nil
+		if hasBeta and not git({ "tag", "--points-at", "HEAD" }):match("shared%-beta%-v%d+") then
 			fail("This commit hasn't been published to beta. Run: lune run publish-shared beta")
 		end
 	end
