@@ -5,7 +5,7 @@ local Players = game:GetService("Players")
 --Consider changing to script
 
 -- Types
-export type State = "Loading" | "Playing" | "Leaving"
+export type State = "Loading" | "Transit" | "Playing" | "Leaving"
 
 local SessionNetworking = require(ReplicatedStorage:WaitForChild("Network"):WaitForChild("SessionNetworking"))
 --local CharacterService = require(script.Parent:WaitForChild("CharacterService"))
@@ -15,6 +15,7 @@ local PlayerSessionService = {}
 
 local States: { [string]: State } = {
 	Loading = "Loading",
+	Transit = "Transit",
 	Playing = "Playing",
 	Leaving = "Leaving",
 }
@@ -22,7 +23,7 @@ local States: { [string]: State } = {
 local playerStates: { [Player]: State } = {}
 
 --[[
-	Transitions the player to a new session state and handles side effects.
+	Transitions the player to a new session state and tells their client.
 ]]
 function PlayerSessionService:SetState(player: Player, newState: State): ()
 	local oldState: State? = playerStates[player]
@@ -34,13 +35,6 @@ function PlayerSessionService:SetState(player: Player, newState: State): ()
 
 	-- Log state change for debugging
 	print(string.format("[Session] %s changed state: %s -> %s", player.Name, tostring(oldState), newState))
-
-	-- Side Effects Logic
-	if newState == States.Playing then
-		PlayerDataService:BeginReplication(player)
-
-		--CharacterService:Spawn(player)
-	end
 
 	SessionNetworking.NewState:FireClient(player, newState)
 end
@@ -56,6 +50,8 @@ function PlayerSessionService:Init(): ()
 	-- Handle slot selection
 	PlayerDataService.SlotSet:Connect(function(player: Player, _slotData: PlayerDataService.SlotData)
 		self:SetState(player, States.Playing)
+		PlayerDataService:BeginReplication(player)
+		--CharacterService:Spawn(player)
 	end)
 
 	local function onPlayerAdded(player: Player)

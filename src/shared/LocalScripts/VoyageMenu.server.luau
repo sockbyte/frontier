@@ -4,22 +4,65 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Iris = require(ReplicatedStorage.Packages.Iris)
 local Replion = require(ReplicatedStorage.Packages.Replion)
+local PlaceIds = require(ReplicatedStorage.Modules.PlaceIds)
+local VoyageDefs = require(ReplicatedStorage.Modules.VoyageDefs)
 local VoyageNetworking = require(ReplicatedStorage.Network.VoyageNetworking)
 local player = Players.LocalPlayer
 
 local ringState = Iris.State(1)
 local data = nil
+local status = ""
 
-local function ringButton(label: string, event)
-	Iris.InputNum({ "Ring" }, { number = ringState })
+local function send(request, ...)
+	status = "Requested..."
+	request
+		:Fire(...)
+		:andThen(function()
+			status = "Accepted"
+		end)
+		:catch(function(err)
+			status = tostring(err)
+		end)
+end
+
+local function button(label: string, request, ...)
 	if Iris.Button({ label }).clicked() then
-		event:FireServer(ringState.value)
+		send(request, ...)
 	end
 end
 
-local function button(label: string, event, ...)
-	if Iris.Button({ label }).clicked() then
-		event:FireServer(...)
+-- Rings are how far out the island is: further is riskier and better paid.
+local function destination(label: string, request)
+	Iris.InputNum({ "Destination ring", 1, 1, #VoyageDefs.Rings }, { number = ringState })
+	button(label, request, ringState.value)
+end
+
+local function citadelMenu(voyage)
+	if voyage.Ring == 0 then
+		Iris.Text({ "At the Citadel" })
+		destination("Launch voyage", VoyageNetworking.Launch)
+	else
+		Iris.Text({ `You left a voyage in ring {voyage.Ring}` })
+		button("Resume voyage", VoyageNetworking.Resume)
+		button("End voyage", VoyageNetworking.Return)
+	end
+end
+
+local function voyageMenu(voyage, ship)
+	local phase = ship and ship:GetAttribute("Phase")
+	if phase == "Transit" then
+		local arrivesIn = math.max(0, math.ceil(ship:GetAttribute("ArrivesAt") - workspace:GetServerTimeNow()))
+		Iris.Text({ `At sea, arriving in {arrivesIn}s` })
+	elseif phase == "Docking" then
+		Iris.Text({ "Sailing into the harbor" })
+	elseif phase == "Docked" then
+		Iris.Text({ `Docked at an island in ring {voyage.Ring}` })
+		if player:GetAttribute("CaptainId") == player.UserId then
+			destination("Sail to another island", VoyageNetworking.Jump)
+			button("Return to Citadel", VoyageNetworking.Return)
+		end
+	else
+		Iris.Text({ "Waiting for the ship. If this stays, this place was saved without its own code." })
 	end
 end
 
@@ -29,31 +72,20 @@ Iris:Connect(function()
 	end
 
 	local voyage = data:Get("Voyage")
-	local captainId = player:GetAttribute("CaptainId")
-	local ships = workspace:FindFirstChild("Ships")
-	local ship = ships and ships:FindFirstChild(tostring(captainId))
-
 	Iris.Window({ "Voyage" })
-	Iris.Text({ `Ring {voyage.Ring}, Essence {voyage.Essence}, cargo {#data:Get("Ship").Cargo}` })
 
-	if ship then
-		local arrivesIn = (ship:GetAttribute("ArrivesAt") or 0) - workspace:GetServerTimeNow()
-		Iris.Text({ `{ship:GetAttribute("Phase")}, transit ends in {math.max(0, math.ceil(arrivesIn))}s` })
+	if game.PlaceId == PlaceIds.Voyage then
+		local ships = workspace:FindFirstChild("Ships")
+		voyageMenu(voyage, ships and ships:FindFirstChild(tostring(player:GetAttribute("CaptainId"))))
+	else
+		citadelMenu(voyage)
 	end
 
-	if voyage.Ring == 0 and not captainId then
-		ringButton("Launch", VoyageNetworking.Launch)
-	elseif voyage.Ring ~= 0 and captainId == player.UserId then
-		ringButton("Jump", VoyageNetworking.Jump)
-		button("Return to Citadel", VoyageNetworking.Return)
-	elseif voyage.Ring ~= 0 then
-		button("Resume voyage", VoyageNetworking.Resume)
-		button("End voyage", VoyageNetworking.Return)
+	Iris.Text({ `Essence {voyage.Essence}, cargo {#data:Get("Ship").Cargo}` })
+	if RunService:IsStudio() and Iris.Button({ "Add crate" }).clicked() then
+		VoyageNetworking.DebugAddCargo:FireServer("Crate")
 	end
-
-	if RunService:IsStudio() then
-		button("Add crate", VoyageNetworking.DebugAddCargo, "Crate")
-	end
+	Iris.Text({ status })
 	Iris.End()
 end)
 

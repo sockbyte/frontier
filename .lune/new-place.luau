@@ -57,6 +57,7 @@ end
 local project = fs.readFile(sourceProject)
 project = project:gsub(escapePattern(`src/places/{from}/`), `src/places/{name}/`)
 project = project:gsub(`"name": "{escapePattern(from)}"`, `"name": "{name}"`, 1)
+project = project:gsub('%s*"servePlaceIds": %b[],', "", 1) -- Only allows the --from place
 fs.writeFile(targetProject, project)
 
 local function copyDir(source: string, target: string)
@@ -86,4 +87,4 @@ end
 print(`Created {targetProject} and src/places/{name}/ (runtime copied from "{from}").`)
 print("Next:")
 print(`  - give it a port in PORTS in .lune/serve-all.luau, then: lune run serve-all {name}`)
-print("  - add its place ID to src/shared/Modules/PlaceIds.luau")
+print(`  - add its place ID to src/shared/Modules/PlaceIds.luau, and to {targetProject} as "servePlaceIds": [<id>]`)

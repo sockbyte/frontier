@@ -4,7 +4,7 @@ local ProfileNetworking = require(game:GetService("ReplicatedStorage").Network.P
 local SessionNetworking = require(game:GetService("ReplicatedStorage").Network.SessionNetworking)
 local player = Players.LocalPlayer
 
-local numState = Iris.State(0)
+local numState = Iris.State(1)
 local isWindowOpen = Iris.State(true)
 local doTutorial = Iris.State(false)
 

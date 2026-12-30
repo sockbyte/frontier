@@ -7,7 +7,8 @@
 		Docking  Moved to the harbor approach, then sails in
 		Docked   At the island
 
-	A ship's "Phase" and "ArrivesAt" attributes tell clients where it's at.
+	A ship's "Phase" and "ArrivesAt" attributes tell clients where it's at. Its
+	crew's session state is "Transit" until it has docked.
 ]]
 
 local Players = game:GetService("Players")
@@ -19,6 +20,7 @@ local TextChatService = game:GetService("TextChatService")
 local VoyageDefs = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("VoyageDefs"))
 local Services = ServerScriptService:WaitForChild("Services")
 local PlayerDataService = require(Services:WaitForChild("PlayerDataService"))
+local PlayerSessionService = require(Services:WaitForChild("PlayerSessionService"))
 local ShipService = require(Services:WaitForChild("ShipService"))
 local VoyageService = require(Services:WaitForChild("VoyageService"))
 
@@ -66,6 +68,9 @@ local function dock(ship: Model, captainId: number, berth: number): ()
 	ship:SetAttribute("Phase", "Docking")
 	ShipService:Sail(ship, berthAt(berth, DOCK_DISTANCE), DOCK_TIME)
 	ship:SetAttribute("Phase", "Docked")
+	for _, player in VoyageService:GetCrew(captainId) do
+		PlayerSessionService:SetState(player, "Playing")
+	end
 end
 
 local function startTransit(captain: Player, voyage: VoyageDefs.Voyage): ()
@@ -86,6 +91,8 @@ local function board(player: Player, ship: Model, captainId: number): ()
 		VoyageService:SendHome({ player })
 		return
 	end
+
+	PlayerSessionService:SetState(player, if ship:GetAttribute("Phase") == "Docked" then "Playing" else "Transit")
 
 	local spawnLocation = ship:FindFirstChild("Spawn") :: SpawnLocation
 	if player.RespawnLocation ~= spawnLocation then

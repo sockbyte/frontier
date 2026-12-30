@@ -241,7 +241,9 @@ live servers through the published shared module (see the next section).
    lune run serve-all lobby
    ```
    Connect from the Rojo plugin in the lobby place's Studio window.
-4. **Add its place ID** to `src/shared/Modules/PlaceIds.luau`.
+4. **Add its place ID** to `src/shared/Modules/PlaceIds.luau`, and to its project
+   file as `"servePlaceIds": [<id>]` so Rojo refuses to sync another place's code
+   into it.
 5. Build the map in Studio, and write lobby-only code in `src/places/lobby/`.
 
 Edit `src/places/lobby/ServerScriptService/ServerRuntime.server.luau` if the

@@ -1,5 +1,6 @@
 {
   "name": "Voyage",
+  "servePlaceIds": [120012240462988],
   "globIgnorePaths": ["**/.gitkeep"],
   "tree": {
     "$className": "DataModel",
