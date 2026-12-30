@@ -13,7 +13,9 @@ local ResourceDefs = require(Modules:WaitForChild("ResourceDefs"))
 local ToolDefs = require(Modules:WaitForChild("ToolDefs"))
 local Util = require(Modules:WaitForChild("Util"))
 local ResourceNetworking = require(ReplicatedStorage:WaitForChild("Network"):WaitForChild("ResourceNetworking"))
-local ItemService = require(ServerScriptService:WaitForChild("Services"):WaitForChild("ItemService"))
+local Services = ServerScriptService:WaitForChild("Services")
+local ItemService = require(Services:WaitForChild("ItemService"))
+local VoyageService = require(Services:WaitForChild("VoyageService"))
 
 local FALL_TIME = 1 -- Matches ResourceController
 local DROP_SPACING = 5
@@ -46,8 +48,8 @@ local function spawnDrops(resource: Model, direction: Vector3, falls: boolean?):
 	end
 end
 
--- Uses a tool on a resource, from where the player is standing.
-function ResourceService:Hit(resource: Model, toolName: string, from: Vector3): ()
+-- Uses a player's tool on a resource, from where they're standing.
+function ResourceService:Hit(player: Player, resource: Model, toolName: string, from: Vector3): ()
 	local def, tool = ResourceDefs[resource:GetAttribute("Type") :: string], ToolDefs[toolName]
 	if not def or not tool or def.Tool ~= tool.Kind then
 		return
@@ -60,6 +62,7 @@ function ResourceService:Hit(resource: Model, toolName: string, from: Vector3): 
 	ResourceNetworking.Hit:FireAllClients(resource, direction, health <= 0)
 	if health <= 0 then
 		resource:RemoveTag("Resource") -- So it can't be hit again
+		VoyageService:AddEssence(player, def.Essence)
 		task.delay(if def.Falls then FALL_TIME else 0, function()
 			spawnDrops(resource, direction, def.Falls)
 			resource:Destroy()
@@ -91,6 +94,7 @@ local function onResourceAdded(instance: Instance): ()
 			end
 		end
 		resource:Destroy()
+		VoyageService:AddEssence(player, def.Essence)
 	end)
 end
 

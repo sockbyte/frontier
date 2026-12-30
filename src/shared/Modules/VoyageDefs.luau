@@ -9,6 +9,8 @@ export type Voyage = {
 	Visited: { string }, -- Includes the current island
 	Crew: Crew, -- Captain included
 	Colors: { [string]: string }, -- UserId -> hex, from CrewColors
+	SelfRevived: { string }, -- UserIds that have used it up
+	Owned: { [string]: number }, -- How much of the crew's loot was already on the ship, so it isn't part of the haul
 }
 
 -- Sent as TeleportData. It passes through the client, so nothing valuable goes in here.
@@ -24,9 +26,20 @@ type Ring = {
 
 -- All numbers are placeholders.
 return {
-	Docked = { Ring = 0, Island = "", Essence = 0, Visited = {}, Crew = {}, Colors = {} } :: Voyage,
+	Docked = {
+		Ring = 0,
+		Island = "",
+		Essence = 0,
+		Visited = {},
+		Crew = {},
+		Colors = {},
+		SelfRevived = {},
+		Owned = {},
+	} :: Voyage,
 
 	StartingEssence = 100,
+	DeathCost = 25,
+	SalvageFee = 0.3, -- Of the haul, if Essence runs out
 	FirstTransitTime = 15,
 	CaptainGrace = 180,
 

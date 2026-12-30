@@ -33,7 +33,7 @@ local function swing(player: Player, tool: Tool): ()
 	for _, part in workspace:GetPartBoundsInRadius((pivot * CFrame.new(0, 0, -REACH / 2)).Position, REACH) do
 		local resource = getResource(part)
 		if resource then
-			ResourceService:Hit(resource, tool.Name, pivot.Position)
+			ResourceService:Hit(player, resource, tool.Name, pivot.Position)
 			return
 		end
 	end

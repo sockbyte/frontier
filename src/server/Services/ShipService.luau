@@ -337,21 +337,73 @@ function ShipService:AddItems(captain: Player, key: string, stacks: { Grid.Stack
 	return true
 end
 
+-- Removes something placed from a copy of a ship's data, and its model.
+local function takePlaced(captain: Player, data: Grid.Ship, index: number): ()
+	local part = table.remove(data.Parts, index) :: Grid.Part
+	local ship = ShipService:Get(captain.UserId)
+	local model = ship and ship:FindFirstChild(Grid.GetKey(part))
+	if model then
+		model:Destroy()
+	end
+end
+
+-- Counts a crew's loot on the ship, by name.
+function ShipService:CountLoot(captain: Player, crew: VoyageDefs.Crew): { [string]: number }
+	local counts: { [string]: number } = {}
+	local function count(name: string, quantity: number, owners: VoyageDefs.Crew?)
+		if Loot.Matches(name, owners, Loot.GetKey(name, crew)) then
+			counts[name] = (counts[name] or 0) + quantity
+		end
+	end
+	for _, part in (PlayerDataService:Get(captain, "Ship") :: Grid.Ship).Parts do
+		count(part.N, 1, part.Crew)
+		for _, stack in part.Items or {} do
+			count(stack.N, stack.Q, stack.Crew)
+		end
+	end
+	return counts
+end
+
+-- Takes the salvage fee from what a voyage's crew brought aboard, newest first.
+function ShipService:TakeSalvage(captain: Player, voyage: VoyageDefs.Voyage): ()
+	local fees = ShipService:CountLoot(captain, voyage.Crew)
+	for name, count in fees do
+		local haul = math.max(0, count - (voyage.Owned[name] or 0))
+		fees[name] = math.floor(haul * VoyageDefs.SalvageFee + math.random()) -- So one item is a fair gamble
+	end
+
+	local new = Util.deepcopy(PlayerDataService:Get(captain, "Ship") :: Grid.Ship)
+	local function take(name: string, quantity: number, owners: VoyageDefs.Crew?): number
+		if not Loot.Matches(name, owners, Loot.GetKey(name, voyage.Crew)) then
+			return 0
+		end
+		local taken = math.min(fees[name], quantity)
+		fees[name] -= taken
+		return taken
+	end
+	for i = #new.Parts, 1, -1 do
+		local part = new.Parts[i]
+		local items = part.Items or {}
+		for j = #items, 1, -1 do
+			Stacks.Take(items, j, take(items[j].N, items[j].Q, items[j].Crew))
+		end
+		if take(part.N, 1, part.Crew) > 0 then
+			takePlaced(captain, new, i)
+		end
+	end
+	save(captain, new)
+end
+
 -- Moves what's sold from the chests into `sold` (see Loot.Matches). Items placed on the
 -- grid have to be sold by key, as they may be there as decoration.
 function ShipService:TakeLoot(captain: Player, sold: { Grid.Stack }, key: string?): ()
 	local new = Util.deepcopy(PlayerDataService:Get(captain, "Ship") :: Grid.Ship)
-	local ship = ShipService:Get(captain.UserId)
 	local before = #sold
 	for i = #new.Parts, 1, -1 do
 		local part = new.Parts[i]
 		if key and Loot.Matches(part.N, part.Crew, key) then
 			table.insert(sold, { N = part.N, Q = 1, Crew = part.Crew })
-			table.remove(new.Parts, i)
-			local model = ship and ship:FindFirstChild(Grid.GetKey(part))
-			if model then
-				model:Destroy()
-			end
+			takePlaced(captain, new, i)
 		elseif part.Items then
 			Loot.Take(part.Items, sold, key)
 		end

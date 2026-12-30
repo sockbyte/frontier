@@ -74,6 +74,11 @@ if game:GetService("RunService"):IsStudio() then
 			for _, part in parts do
 				ShipService:RemovePart(player, Grid.GetKey(part))
 			end
+		elseif name == "Knock" then
+			local service = game:GetService("ServerScriptService").PlaceServices:FindFirstChild("KnockService") :: any
+			if service then
+				(require(service) :: any):Knock(player)
+			end
 		elseif name == "Board" then
 			local ship = ShipService:Get(player.UserId)
 			if ship then

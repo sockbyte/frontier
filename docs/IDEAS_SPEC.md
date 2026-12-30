@@ -86,12 +86,13 @@ Every island on the Ring Map displays a **Security Rating** (e.g., `1.0` down to
    - Continuing deeper escalates mob difficulty, environmental weirdness, and loot value.
 6. **Death & Forced Return (Soft Extraction):**
    - Running out of health knocks you down instead of killing you. You ragdoll and can only drag yourself along slowly.
-   - Anyone on the island can revive you, whether or not they're in your crew.
-   - Sailing solo, you can also revive yourself once per voyage.
-   - You die if nobody revives you within **2 minutes**, or as soon as you give up.
-   - Dying drains **Essence** (whether from mobs, transit threats, or PvP). Being knocked doesn't.
-   - If Essence drops too low, the voyage forcibly ends and returns you to the Citadel.
-   - **Penalty:** You keep your haul minus a **% salvage fee** *(exact % TBA)*.
+   - Anyone on the island can revive you or drag you somewhere safe, whether or not they're in your crew.
+   - If you're the only one on your voyage right now, you can also revive yourself once per voyage.
+   - You die if nobody revives you within **2 minutes**, or as soon as you give up. If there's nobody left in the server who could help, you die right away.
+   - Leaving the game while knocked counts as giving up.
+   - Every death costs the crew **25 Essence** (whether from mobs, transit threats, or PvP). Being knocked doesn't. Voyages start with 100, and gathering earns more.
+   - If Essence runs out, the voyage forcibly ends and returns you to the Citadel.
+   - **Penalty:** A **30% salvage fee** on the loot brought aboard that voyage. Your backpack, your ship, its decorations and materials are safe.
 
 ---
 
@@ -181,7 +182,6 @@ A shared social hub modeled after *No Man's Sky*'s Anomaly:
 ## 9. Open Questions / TBA Checklist
 
 - [ ] **Weapon, Combat & Gear System:** Combat feel, weapon types, armor/accessory slots, stats, and progression.
-- [ ] **Salvage Fee %:** Exact penalty formula on forced voyage ejection.
 - [ ] **Regions / Biome Distribution:** Fixed Compass Sectors on the Ring Map vs. rotating/distributed biomes.
 - [ ] **Transit Mechanics:** Trigger cadence (every hop vs. ring crossing), duration, hull damage/failure rules, and downtime activities.
 - [ ] **Ship Classes & Upgrade Tree:** Hull tiers, crew caps, grid sizes, Astral Drive tiers, and deck utility stations.

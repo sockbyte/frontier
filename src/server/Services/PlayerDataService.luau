@@ -122,6 +122,7 @@ local Replions: { [Player]: Replion.ServerReplion } = {}
 PlayerDataService.ProfileLoaded = Signal.new()
 PlayerDataService.SlotSet = Signal.new()
 PlayerDataService.PlayerDataReady = Signal.new()
+PlayerDataService.PlayerLeaving = Signal.new() -- The last chance to change a leaving player's data
 
 -- PROFILES
 
@@ -310,6 +311,16 @@ local function createReplion(player: Player, data: SlotData): ()
 	Replions[player] = replion
 end
 
+-- Fills in whatever was added to the template since `data` was saved.
+local function reconcile(data: { [string]: any }, template: any): ()
+	for k, v in template do
+		if data[k] == nil then
+			-- Copy tables, so slots never share (and mutate) the template's.
+			data[k] = if type(v) == "table" then Util.deepcopy(v) else v
+		end
+	end
+end
+
 local function onPlayerAdded(player: Player)
 	local profile = PlayerStore:StartSessionAsync(`{player.UserId}`, {
 		Cancel = function()
@@ -332,16 +343,9 @@ local function onPlayerAdded(player: Player)
 			if slotData.Voyage and slotData.Voyage.Crew[1] then
 				slotData.Voyage = nil
 			end
-			if slotData.Voyage and not slotData.Voyage.Colors then
-				slotData.Voyage.Colors = {}
-			end
 
-			for k, v in pairs(SLOT_DATA_TEMPLATE :: { [string]: any }) do
-				if slotData[k] == nil then
-					-- Copy tables, so slots never share (and mutate) the template's.
-					slotData[k] = if type(v) == "table" then Util.deepcopy(v) else v
-				end
-			end
+			reconcile(slotData, SLOT_DATA_TEMPLATE)
+			reconcile(slotData.Voyage, VoyageDefs.Docked)
 		end
 
 		profile.OnSessionEnd:Connect(function()
@@ -383,6 +387,7 @@ Players.PlayerAdded:Connect(onPlayerAdded)
 Players.PlayerRemoving:Connect(function(player)
 	local profile = Profiles[player]
 	local replion = Replions[player]
+	PlayerDataService.PlayerLeaving:Fire(player)
 	if profile ~= nil then
 		profile:EndSession()
 		Profiles[player] = nil

@@ -107,6 +107,9 @@ local function toggleBuild(): ()
 end
 
 local function press(index: number): ()
+	if player:GetAttribute("Knocked") then
+		return
+	end
 	if index <= TOOL_SLOTS then
 		useTool(index)
 	elseif index == TOOL_SLOTS + 1 then

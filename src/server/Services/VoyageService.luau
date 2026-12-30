@@ -71,6 +71,13 @@ local function depart(captain: Player, crew: { Player }, voyage: Voyage): (boole
 	return false, "Teleport failed"
 end
 
+-- The captain of a player's crew and their voyage, if the captain's in this server.
+local function getVoyage(player: Player): (Player?, Voyage?)
+	local captainId = player:GetAttribute("CaptainId") :: number?
+	local captain = if captainId == player.UserId then player else captainId and Players:GetPlayerByUserId(captainId)
+	return captain, captain and PlayerDataService:Get(captain, "Voyage") :: Voyage?
+end
+
 -- Returns the captain's voyage moved on to another island, or nil if they can't go there.
 local function withIsland(voyage: Voyage, ring: number, island: string?): Voyage?
 	local target = island or HttpService:GenerateGUID(false)
@@ -120,6 +127,7 @@ function VoyageService:Launch(captain: Player, crew: { Player }, ring: number, i
 		new.Crew[tostring(player.UserId)] = PlayerDataService:GetSlotNumber(player)
 		new.Colors[tostring(player.UserId)] = colors[i]:ToHex()
 	end
+	new.Owned = ShipService:CountLoot(captain, new.Crew)
 
 	return depart(captain, crew, new)
 end
@@ -128,6 +136,9 @@ end
 function VoyageService:Jump(captain: Player, ring: number, island: string?): (boolean, string?)
 	if captain:GetAttribute("CaptainId") ~= captain.UserId then
 		return false, "Not on a voyage" -- Their ship is docked at the Citadel too
+	end
+	if captain:GetAttribute("Knocked") then
+		return false, "Knocked"
 	end
 
 	local ship = ShipService:Get(captain.UserId)
@@ -159,6 +170,10 @@ function VoyageService:Return(captain: Player): (boolean, string?)
 		return false, "Not on a voyage"
 	end
 
+	if captain:GetAttribute("Knocked") then
+		return false, "Knocked" -- Or they'd avoid the cost of dying
+	end
+
 	local docked = Util.deepcopy(VoyageDefs.Docked)
 	if captain:GetAttribute("CaptainId") then
 		return depart(captain, VoyageService:GetCrew(captain.UserId), docked)
@@ -170,6 +185,58 @@ function VoyageService:Return(captain: Player): (boolean, string?)
 	end
 	PlayerDataService:Set(captain, "Voyage", docked)
 	return true, nil
+end
+
+-- Ends the voyage of a crew that ran out of Essence, with a fee on what they found.
+local function forceReturn(captain: Player, voyage: Voyage): ()
+	departing[captain] = true
+	if voyage.Ring ~= 0 then
+		ShipService:TakeSalvage(captain, voyage)
+		PlayerDataService:Set(captain, "Voyage", Util.deepcopy(VoyageDefs.Docked))
+	end
+
+	local crew = VoyageService:GetCrew(captain.UserId)
+	while #crew > 0 and not teleport(crew) do
+		task.wait(TELEPORT_RETRY_DELAY)
+		crew = VoyageService:GetCrew(captain.UserId)
+	end
+end
+
+-- Adds to the Essence of a player's crew, or takes some if it's negative. Running out ends the voyage.
+function VoyageService:AddEssence(player: Player, amount: number): ()
+	local captain, voyage = getVoyage(player)
+	if not captain or not voyage or departing[captain] then
+		return
+	end
+
+	local new = table.clone(voyage)
+	new.Essence = math.max(0, voyage.Essence + amount)
+	PlayerDataService:Set(captain, "Voyage", new)
+	local ship = ShipService:Get(captain.UserId)
+	if ship then
+		ship:SetAttribute("Essence", new.Essence)
+	end
+	if amount < 0 and new.Essence == 0 then
+		task.spawn(forceReturn, captain, new)
+	end
+end
+
+-- Once per voyage, for whoever's alone on it right now.
+function VoyageService:CanSelfRevive(player: Player): boolean
+	local captain, voyage = getVoyage(player)
+	return captain ~= nil
+		and voyage ~= nil
+		and #VoyageService:GetCrew(captain.UserId) == 1
+		and not table.find(voyage.SelfRevived, tostring(player.UserId))
+end
+
+function VoyageService:UseSelfRevive(player: Player): ()
+	local captain, voyage = getVoyage(player)
+	if captain and voyage then
+		local new = Util.deepcopy(voyage)
+		table.insert(new.SelfRevived, tostring(player.UserId))
+		PlayerDataService:Set(captain, "Voyage", new)
+	end
 end
 
 -- Sends a captain who left mid-voyage back to their island.

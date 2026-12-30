@@ -84,6 +84,7 @@ local function startTransit(captain: Player, voyage: VoyageDefs.Voyage): ()
 	local isFirst = #voyage.Visited <= 1
 	local duration = if isFirst then VoyageDefs.FirstTransitTime else VoyageDefs.Rings[voyage.Ring].TransitTime
 	ship:SetAttribute("Phase", "Transit")
+	ship:SetAttribute("Essence", voyage.Essence)
 	ship:SetAttribute("ArrivesAt", workspace:GetServerTimeNow() + duration)
 	task.delay(duration, dock, ship, captain.UserId)
 end
@@ -147,6 +148,11 @@ local function onPlayerReady(player: Player): ()
 			return
 		end
 
+		if voyage.Ring == 0 then
+			voyage = Util.deepcopy(VoyageDefs.Docked)
+			voyage.Essence = VoyageDefs.StartingEssence
+			PlayerDataService:Set(player, "Voyage", voyage)
+		end
 		startTransit(player, voyage)
 		for _, member in VoyageService:GetCrew(captainId) do
 			task.spawn(board, member, ShipService:Get(captainId) :: Model, captainId)
@@ -154,12 +160,15 @@ local function onPlayerReady(player: Player): ()
 	end
 end
 
-local function onPlayerRemoving(player: Player): ()
+local function onPlayerLeaving(player: Player): ()
 	local captainId = player:GetAttribute("CaptainId") :: number?
 	if not captainId then
 		return
 	end
 
+	if player:GetAttribute("Knocked") then
+		VoyageService:AddEssence(player, -VoyageDefs.DeathCost) -- Leaving is giving up
+	end
 	player:SetAttribute("CaptainId", nil) -- So GetCrew no longer counts them
 	if #VoyageService:GetCrew(captainId) == 0 then
 		ShipService:Despawn(captainId)
@@ -174,6 +183,7 @@ local function onPlayerAdded(player: Player): ()
 	player.CharacterAdded:Connect(function(character: Model)
 		local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 		humanoid.Died:Once(function()
+			VoyageService:AddEssence(player, -VoyageDefs.DeathCost)
 			task.wait(Players.RespawnTime)
 			if player.Parent then
 				player:LoadCharacterAsync()
@@ -192,7 +202,7 @@ end
 
 function TransitService:Init(): ()
 	PlayerDataService.PlayerDataReady:Connect(onPlayerReady)
-	Players.PlayerRemoving:Connect(onPlayerRemoving)
+	PlayerDataService.PlayerLeaving:Connect(onPlayerLeaving)
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	for _, player in Players:GetPlayers() do
 		onPlayerAdded(player)
