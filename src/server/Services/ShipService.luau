@@ -9,6 +9,7 @@ local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Carry = require(Modules:WaitForChild("Carry"))
 local Grid = require(Modules:WaitForChild("Grid"))
 local ItemDefs = require(Modules:WaitForChild("ItemDefs"))
+local Loot = require(Modules:WaitForChild("Loot"))
 local PartModels = require(Modules:WaitForChild("PartModels"))
 local ShipDefs = require(Modules:WaitForChild("ShipDefs"))
 local Ships = require(Modules:WaitForChild("Ships"))
@@ -254,6 +255,29 @@ function ShipService:RemovePart(captain: Player, key: string): Grid.Part?
 		end
 	end
 	return nil
+end
+
+-- Moves everything that's sold, on the grid and in chests, into `sold` (see Loot.Matches).
+function ShipService:TakeLoot(captain: Player, sold: { Grid.Stack }, key: string?): ()
+	local new = Util.deepcopy(PlayerDataService:Get(captain, "Ship") :: Grid.Ship)
+	local ship = ShipService:Get(captain.UserId)
+	local before = #sold
+	for i = #new.Parts, 1, -1 do
+		local part = new.Parts[i]
+		if Loot.Matches(part.N, part.Crew, key) then
+			table.insert(sold, { N = part.N, Q = 1, Crew = part.Crew })
+			table.remove(new.Parts, i)
+			local model = ship and ship:FindFirstChild(Grid.GetKey(part))
+			if model then
+				model:Destroy()
+			end
+		elseif part.Items then
+			Loot.Take(part.Items, sold, key)
+		end
+	end
+	if #sold > before then
+		save(captain, new)
+	end
 end
 
 return ShipService

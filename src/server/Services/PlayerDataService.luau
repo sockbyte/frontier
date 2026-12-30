@@ -267,6 +267,17 @@ local function arrayRemoveSlot<K>(player: Player, key: K & keyof<SlotData>, pos:
 	end
 end
 
+-- Pays into any slot of a player who's here, not only the one they're playing.
+local function addLunari(player: Player, slotNumber: number, amount: number): ()
+	local profileData = Profiles[player].Data :: Profile_Template
+	local slotData = profileData.Slots[slotNumber].SlotData
+	if profileData.CurrentlySelectedSlot == slotNumber then
+		PlayerDataService:Set(player, "Lunari", slotData.Lunari + amount)
+	else
+		slotData.Lunari += amount
+	end
+end
+
 -- REPLICATION
 
 local function createReplion(player: Player, data: SlotData): ()
@@ -328,6 +339,12 @@ local function onPlayerAdded(player: Player)
 			if #profileData.Slots == 0 then
 				table.insert(profileData.Slots, createSlot())
 			end
+
+			-- Payments from other servers, including any from while they were away
+			profile:MessageHandler(function(message: any, processed: () -> ())
+				addLunari(player, message.Slot, message.Lunari)
+				processed()
+			end)
 
 			PlayerDataService.ProfileLoaded:Fire(player, profile)
 
@@ -466,6 +483,16 @@ end
 
 function PlayerDataService:Set<K>(player: Player, key: K & keyof<SlotData>, value: index<SlotData, K>): ()
 	updateSlotData(player, key, value)
+end
+
+-- Pays Lunari into one of a player's slots, wherever they are. Yields if they aren't in this server.
+function PlayerDataService:Pay(userId: number, slotNumber: number, amount: number): ()
+	local player = Players:GetPlayerByUserId(userId)
+	if player and Profiles[player] then
+		addLunari(player, slotNumber, amount)
+	elseif not PlayerStore:MessageAsync(`{userId}`, { Slot = slotNumber, Lunari = amount }) then
+		warn(`Couldn't pay {amount} Lunari to {userId}, as the server is closing`)
+	end
 end
 
 function PlayerDataService:ArrayInsert<K>(

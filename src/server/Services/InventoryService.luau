@@ -3,7 +3,10 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Util = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Util"))
+local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Grid = require(Modules:WaitForChild("Grid"))
+local Loot = require(Modules:WaitForChild("Loot"))
+local Util = require(Modules:WaitForChild("Util"))
 local PlayerDataService = require(script.Parent:WaitForChild("PlayerDataService"))
 
 local MAX_STACKS = 12
@@ -33,6 +36,16 @@ function InventoryService:Add(player: Player, name: string): boolean
 	table.insert(new, { N = name, Q = 1 })
 	PlayerDataService:Set(player, "Inventory", new)
 	return true
+end
+
+-- Moves everything that's sold into `sold` (see Loot.Matches).
+function InventoryService:TakeLoot(player: Player, sold: { Grid.Stack }, key: string?): ()
+	local new = Util.deepcopy(PlayerDataService:Get(player, "Inventory") :: { Grid.Stack })
+	local before = #sold
+	Loot.Take(new, sold, key)
+	if #sold > before then
+		PlayerDataService:Set(player, "Inventory", new)
+	end
 end
 
 return InventoryService
