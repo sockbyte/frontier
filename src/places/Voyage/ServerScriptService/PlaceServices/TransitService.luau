@@ -19,16 +19,14 @@ local TextChatService = game:GetService("TextChatService")
 
 local VoyageDefs = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("VoyageDefs"))
 local Services = ServerScriptService:WaitForChild("Services")
+local DockService = require(Services:WaitForChild("DockService"))
 local PlayerDataService = require(Services:WaitForChild("PlayerDataService"))
 local PlayerSessionService = require(Services:WaitForChild("PlayerSessionService"))
 local ShipService = require(Services:WaitForChild("ShipService"))
 local VoyageService = require(Services:WaitForChild("VoyageService"))
 
--- Distances from the island's center
-local TRANSIT_DISTANCE = 10000
-local HARBOR_DISTANCE = 800
-local DOCK_DISTANCE = 300
-
+local TRANSIT_DISTANCE = 10000 -- From the island's center
+local APPROACH_DISTANCE = 500 -- How far a ship sails to its dock
 local DOCK_TIME = 20
 local SHIP_HEIGHT = 1 -- The sea is at 0
 
@@ -37,9 +35,9 @@ local TransitService = {}
 local berths: { Model } = {}
 local crews: { [number]: VoyageDefs.Crew } = {}
 
--- The position at some distance out from the island, facing it.
-local function berthAt(berth: number, distance: number): CFrame
-	return CFrame.Angles(0, berth / Players.MaxPlayers * 2 * math.pi, 0) * CFrame.new(0, SHIP_HEIGHT, distance)
+-- Where a ship waits out its transit, far from the island and the others.
+local function berthAt(berth: number): CFrame
+	return CFrame.Angles(0, berth / Players.MaxPlayers * 2 * math.pi, 0) * CFrame.new(0, SHIP_HEIGHT, TRANSIT_DISTANCE)
 end
 
 -- Every ship has at least one player, so there's always a free berth.
@@ -51,12 +49,14 @@ local function claimBerth(): number
 	return berth
 end
 
-local function dock(ship: Model, captainId: number, berth: number): ()
-	if not ship.Parent then
+-- Sails in from straight behind the dock, so the ship never turns.
+local function dock(ship: Model, captainId: number): ()
+	local goal = DockService:Claim(ship)
+	if not goal then
 		return
 	end
 
-	local move = berthAt(berth, HARBOR_DISTANCE) * ship:GetPivot():Inverse()
+	local move = goal * CFrame.new(0, 0, APPROACH_DISTANCE) * ship:GetPivot():Inverse()
 	ship:PivotTo(move * ship:GetPivot())
 	for _, player in VoyageService:GetCrew(captainId) do
 		local character = player.Character
@@ -66,7 +66,7 @@ local function dock(ship: Model, captainId: number, berth: number): ()
 	end
 
 	ship:SetAttribute("Phase", "Docking")
-	ShipService:Sail(ship, berthAt(berth, DOCK_DISTANCE), DOCK_TIME)
+	ShipService:Sail(ship, goal, DOCK_TIME)
 	ship:SetAttribute("Phase", "Docked")
 	for _, player in VoyageService:GetCrew(captainId) do
 		PlayerSessionService:SetState(player, "Playing")
@@ -75,7 +75,7 @@ end
 
 local function startTransit(captain: Player, voyage: VoyageDefs.Voyage): ()
 	local berth = claimBerth()
-	local ship = ShipService:Spawn(captain, berthAt(berth, TRANSIT_DISTANCE))
+	local ship = ShipService:Spawn(captain, berthAt(berth))
 	berths[berth] = ship
 	crews[captain.UserId] = voyage.Crew
 
@@ -83,7 +83,7 @@ local function startTransit(captain: Player, voyage: VoyageDefs.Voyage): ()
 	local duration = if isFirst then VoyageDefs.FirstTransitTime else VoyageDefs.Rings[voyage.Ring].TransitTime
 	ship:SetAttribute("Phase", "Transit")
 	ship:SetAttribute("ArrivesAt", workspace:GetServerTimeNow() + duration)
-	task.delay(duration, dock, ship, captain.UserId, berth)
+	task.delay(duration, dock, ship, captain.UserId)
 end
 
 local function board(player: Player, ship: Model, captainId: number): ()

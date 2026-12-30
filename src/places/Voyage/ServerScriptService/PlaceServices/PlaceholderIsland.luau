@@ -1,8 +1,11 @@
 --!strict
 -- A flat island with something of everything, for testing. Delete this once there's real terrain.
 
+local Players = game:GetService("Players")
+
 local RADIUS = 270
 local HEIGHT = 3
+local DOCK_DISTANCE = 300
 
 local BARK = Color3.fromRGB(62, 54, 64)
 local LEAVES = {
@@ -83,6 +86,15 @@ function PlaceholderIsland:Start(): ()
 		Color3.fromRGB(92, 116, 92)
 	)
 	ground.Shape = Enum.PartType.Cylinder
+
+	for i = 1, Players.MaxPlayers do
+		local turn = CFrame.Angles(0, i / Players.MaxPlayers * 2 * math.pi, 0)
+		local dock = createPart(island, Vector3.one, turn * CFrame.new(0, 1, DOCK_DISTANCE), BARK)
+		dock.Transparency = 1
+		dock.CanCollide = false
+		dock.CanQuery = false
+		dock:AddTag("Dock")
+	end
 
 	for name, resource in RESOURCES do
 		for _ = 1, resource.Count do

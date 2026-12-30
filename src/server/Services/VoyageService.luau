@@ -124,6 +124,10 @@ end
 
 -- Spends Essence to sail on to another island. Leave out `island` to discover a new one.
 function VoyageService:Jump(captain: Player, ring: number, island: string?): (boolean, string?)
+	if captain:GetAttribute("CaptainId") ~= captain.UserId then
+		return false, "Not on a voyage" -- Their ship is docked at the Citadel too
+	end
+
 	local ship = ShipService:Get(captain.UserId)
 	if not ship or ship:GetAttribute("Phase") ~= "Docked" then
 		return false, "Ship not docked"

@@ -83,7 +83,9 @@ Iris:Connect(function()
 	end
 
 	local ship = data:Get("Ship")
-	Iris.Text({ `Essence {voyage.Essence}, ship parts {#ship.Parts}, wood {ship.Materials.Wood or 0}` })
+	Iris.Text({
+		`{data:Get("Lunari")} Lunari, essence {voyage.Essence}, ship parts {#ship.Parts}, wood {ship.Materials.Wood or 0}`,
+	})
 
 	local backpack = {}
 	for _, stack in data:Get("Inventory") do
@@ -92,7 +94,7 @@ Iris:Connect(function()
 	Iris.Text({ `Backpack: {table.concat(backpack, ", ")}` })
 	if RunService:IsStudio() then
 		Iris.SameLine()
-		for _, name in { "Cabin", "Treasure", "IronOre", "Clear" } do
+		for _, name in { "Cabin", "Treasure", "IronOre", "Clear", "Board" } do
 			if Iris.Button({ name }).clicked() then
 				VoyageNetworking.DebugBuild:FireServer(name)
 			end
