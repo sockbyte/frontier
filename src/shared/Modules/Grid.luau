@@ -1,54 +1,146 @@
 --!strict
 --[[
-	Placement rules for a ship's deck grid. Shared, so the client can preview
-	what the server will allow. Occupancy is worked out from the items.
+	Placement rules for a ship's grid. Shared, so the client can preview what the
+	server will allow.
+
+	Every part claims squares, floor tiles or edges, and no two parts can claim the
+	same one. Edges are the lines between squares: "EdgeX" runs along X on a square's
+	low Y side, and "EdgeY" runs along Y on its low X side.
 ]]
 
 local ItemDefs = require(script.Parent:WaitForChild("ItemDefs"))
+local PartDefs = require(script.Parent:WaitForChild("PartDefs"))
 local ShipDefs = require(script.Parent:WaitForChild("ShipDefs"))
 
-export type Item = {
-	N: string, --Name
-	X: number, --Cell of its lowest corner, from 1
+export type Part = {
+	N: string, --Name, from PartDefs or a placeable item from ItemDefs
+	X: number, --Square of its lowest corner, from 1
 	Y: number,
+	F: number, --Floor, 1 is the deck
 	R: number, --Quarter turns
+	Items: { { N: string, Q: number } }?, --Chest contents
 }
 
 export type Ship = {
 	Class: string,
-	Cargo: { Item }, -- Haul
-	Decor: { Item }, -- Bolted down
+	Wood: number,
+	Builders: { number }, -- UserIds the captain lets build
+	Parts: { Part },
 }
+
+type Layer = "Square" | "Floor" | "EdgeX" | "EdgeY"
+type Claims = { [string]: Part }
 
 local Grid = {}
 
 Grid.CellSize = 3
+Grid.FloorHeight = 9
 
-local function footprint(item: Item): Vector2
-	local size = ItemDefs[item.N].Size
-	return if item.R % 2 == 0 then size else Vector2.new(size.Y, size.X)
+local function getSize(name: string): Vector2?
+	local def = PartDefs[name] or ItemDefs[name] :: any
+	return def and def.Size
 end
 
-local function overlaps(a: Item, b: Item): boolean
-	local sizeA, sizeB = footprint(a), footprint(b)
-	return a.X < b.X + sizeB.X and b.X < a.X + sizeA.X and a.Y < b.Y + sizeB.Y and b.Y < a.Y + sizeA.Y
+local function footprint(part: Part): Vector2
+	local size = getSize(part.N) :: Vector2
+	return if part.R % 2 == 0 then size else Vector2.new(size.Y, size.X)
 end
 
-function Grid.CanPlace(ship: Ship, item: Item): boolean
-	if not ItemDefs[item.N] then
-		return false
+local function isFloor(part: Part?): boolean
+	local def = part and PartDefs[part.N]
+	return def ~= nil and def.IsFloor == true
+end
+
+local function isEdge(part: Part?): boolean
+	return part ~= nil and (getSize(part.N) :: Vector2).Y == 0
+end
+
+local function key(layer: Layer, x: number, y: number, f: number): string
+	return `{layer},{x},{y},{f}`
+end
+
+local function getClaims(part: Part): { string }
+	local size = footprint(part)
+	local claims = {}
+
+	local function claim(layer: Layer, f: number, fromX: number, fromY: number, toX: number, toY: number)
+		for x = part.X + fromX, part.X + toX do
+			for y = part.Y + fromY, part.Y + toY do
+				table.insert(claims, key(layer, x, y, f))
+			end
+		end
 	end
 
-	local grid = ShipDefs[ship.Class].Grid
-	local size = footprint(item)
-	local inside = item.X >= 1 and item.Y >= 1 and item.X + size.X - 1 <= grid.X and item.Y + size.Y - 1 <= grid.Y
-	if not inside then
-		return false
+	local lastX, lastY = size.X - 1, size.Y - 1
+	if size.Y == 0 then
+		claim("EdgeX", part.F, 0, 0, lastX, 0)
+	elseif size.X == 0 then
+		claim("EdgeY", part.F, 0, 0, 0, lastY)
+	elseif isFloor(part) then
+		claim("Floor", part.F, 0, 0, lastX, lastY)
+	else
+		claim("Square", part.F, 0, 0, lastX, lastY)
+		-- The edges inside it, so walls can't cut through
+		claim("EdgeX", part.F, 0, 1, lastX, lastY)
+		claim("EdgeY", part.F, 1, 0, lastX, lastY)
+
+		local def = PartDefs[part.N]
+		if def and def.IsStairs then
+			claim("Floor", part.F + 1, 0, 0, lastX, lastY)
+		end
+	end
+	return claims
+end
+
+local function getAllClaims(ship: Ship, except: Part?): Claims
+	local all = {}
+	for _, part in ship.Parts do
+		if part ~= except then
+			for _, claim in getClaims(part) do
+				all[claim] = part
+			end
+		end
+	end
+	return all
+end
+
+-- Above the deck, tiles need a wall below or a tile beside them, walls need a tile
+-- beside or a wall below them, and everything else needs tiles.
+local function isSupported(claims: Claims, part: Part): boolean
+	local f = part.F
+	if f == 1 then
+		return not isFloor(part)
 	end
 
-	for _, items in { ship.Cargo, ship.Decor } do
-		for _, other in items do
-			if overlaps(item, other) then
+	local function hasTile(x: number, y: number): boolean
+		return isFloor(claims[key("Floor", x, y, f)])
+	end
+	local function hasWallBelow(layer: Layer, x: number, y: number): boolean
+		return isEdge(claims[key(layer, x, y, f - 1)])
+	end
+
+	local size = footprint(part)
+	for x = part.X, part.X + math.max(size.X, 1) - 1 do
+		for y = part.Y, part.Y + math.max(size.Y, 1) - 1 do
+			local supported
+			if isFloor(part) then
+				supported = hasWallBelow("EdgeX", x, y)
+					or hasWallBelow("EdgeX", x, y + 1)
+					or hasWallBelow("EdgeY", x, y)
+					or hasWallBelow("EdgeY", x + 1, y)
+					or hasTile(x - 1, y)
+					or hasTile(x + 1, y)
+					or hasTile(x, y - 1)
+					or hasTile(x, y + 1)
+			elseif size.Y == 0 then
+				supported = hasTile(x, y) or hasTile(x, y - 1) or hasWallBelow("EdgeX", x, y)
+			elseif size.X == 0 then
+				supported = hasTile(x, y) or hasTile(x - 1, y) or hasWallBelow("EdgeY", x, y)
+			else
+				supported = hasTile(x, y)
+			end
+
+			if not supported then
 				return false
 			end
 		end
@@ -56,15 +148,72 @@ function Grid.CanPlace(ship: Ship, item: Item): boolean
 	return true
 end
 
--- Returns the first free placement for an item, or nil if the ship has no room.
-function Grid.FindSpace(ship: Ship, name: string): Item?
-	local grid = ShipDefs[ship.Class].Grid
-	for r = 0, 1 do
-		for y = 1, grid.Y do
-			for x = 1, grid.X do
-				local item = { N = name, X = x, Y = y, R = r }
-				if Grid.CanPlace(ship, item) then
-					return item
+local function fits(ship: Ship, claims: Claims, part: Part): boolean
+	local def = ShipDefs[ship.Class]
+	local size = footprint(part)
+	local partDef = PartDefs[part.N]
+	local topFloor = if partDef and partDef.IsStairs then part.F + 1 else part.F
+
+	local inside = part.X >= 1
+		and part.Y >= 1
+		and part.F >= 1
+		and part.X + size.X - 1 <= def.Grid.X
+		and part.Y + size.Y - 1 <= def.Grid.Y
+		and topFloor <= def.Floors
+	if not inside or #ship.Parts >= def.MaxParts then
+		return false
+	end
+
+	for _, claim in getClaims(part) do
+		if claims[claim] then
+			return false
+		end
+	end
+	return isSupported(claims, part)
+end
+
+-- Identifies a part on its ship. Unique, as no other part can claim the same place.
+function Grid.GetKey(part: Part): string
+	return getClaims(part)[1]
+end
+
+function Grid.CanPlace(ship: Ship, part: Part): boolean
+	return getSize(part.N) ~= nil and fits(ship, getAllClaims(ship), part)
+end
+
+-- Floor tiles have to stay while something relies on them. `part` must be from `ship.Parts`.
+function Grid.CanRemove(ship: Ship, part: Part): boolean
+	if not isFloor(part) then
+		return true
+	end
+
+	local before, after = getAllClaims(ship), getAllClaims(ship, part)
+	for _, other in ship.Parts do
+		if other.F == part.F and not isFloor(other) then
+			if isSupported(before, other) and not isSupported(after, other) then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+-- Returns the first free placement for a part, or nil if the ship has no room.
+function Grid.FindSpace(ship: Ship, name: string): Part?
+	if not getSize(name) then
+		return nil
+	end
+
+	local def = ShipDefs[ship.Class]
+	local claims = getAllClaims(ship)
+	for f = 1, def.Floors do
+		for r = 0, 1 do
+			for y = 1, def.Grid.Y + 1 do
+				for x = 1, def.Grid.X + 1 do
+					local part: Part = { N = name, X = x, Y = y, F = f, R = r }
+					if fits(ship, claims, part) then
+						return part
+					end
 				end
 			end
 		end
@@ -72,11 +221,11 @@ function Grid.FindSpace(ship: Ship, name: string): Item?
 	return nil
 end
 
--- Where an item sits, relative to the center of the deck's surface.
-function Grid.GetOffset(ship: Ship, item: Item): CFrame
-	local corner = Vector2.new(item.X - 1, item.Y - 1)
-	local center = (corner + (footprint(item) - ShipDefs[ship.Class].Grid) / 2) * Grid.CellSize
-	return CFrame.new(center.X, 0, center.Y) * CFrame.Angles(0, item.R * math.pi / 2, 0)
+-- Where the bottom of a part sits, relative to the center of the deck's surface.
+function Grid.GetOffset(ship: Ship, part: Part): CFrame
+	local corner = Vector2.new(part.X - 1, part.Y - 1)
+	local center = (corner + (footprint(part) - ShipDefs[ship.Class].Grid) / 2) * Grid.CellSize
+	return CFrame.new(center.X, (part.F - 1) * Grid.FloorHeight, center.Y) * CFrame.Angles(0, part.R * math.pi / 2, 0)
 end
 
 return Grid

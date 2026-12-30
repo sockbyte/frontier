@@ -17,12 +17,59 @@ if game:GetService("RunService"):IsStudio() then
 	local VoyageNetworking = require(ReplicatedStorage.Network.VoyageNetworking)
 	local ShipService = require(game:GetService("ServerScriptService").Services.ShipService)
 
-	VoyageNetworking.DebugAddCargo:Connect(function(player, name)
-		local space = Grid.FindSpace(PlayerDataService:Get(player, "Ship"), name)
-		if space then
-			ShipService:PlaceItem(player, "Cargo", space)
+	-- A two-floor cabin with stairs, 4 squares wide and 5 long
+	local function buildCabin(player: Player)
+		local function place(name: string, x: number, y: number, f: number, r: number)
+			if not ShipService:PlacePart(player, { N = name, X = x, Y = y, F = f, R = r }) then
+				warn(`Couldn't place {name} at {x}, {y} on floor {f}`)
+			end
+		end
+
+		place("Stairs", 5, 4, 1, 0)
+		place("Chest", 2, 4, 1, 1)
+		for f = 1, 2 do
+			if f == 2 then
+				for y = 3, 7 do
+					for x = 2, 5 do
+						if x ~= 5 or y < 4 or y > 6 then -- The stairs' opening
+							place("Floor", x, y, 2, 0)
+						end
+					end
+				end
+			end
+
+			for x = 2, 5 do
+				place(if x % 2 == 0 then "Wall" else "Window", x, 3, f, 0)
+			end
+			for y = 3, 7 do
+				place(if y == 5 then "Window" else "Wall", 2, y, f, 1)
+				place("Wall", 6, y, f, 1)
+			end
+			place("Wall", 2, 8, f, 0)
+			place("Door", 3, 8, f, 0)
+			place("Wall", 5, 8, f, 0)
+		end
+	end
+
+	VoyageNetworking.DebugBuild:Connect(function(player, name)
+		if name == "Cabin" then
+			buildCabin(player)
+		elseif name == "Clear" then
+			-- Tiles last, as they can't be removed from under things
+			local parts = table.clone(PlayerDataService:Get(player, "Ship").Parts)
+			table.sort(parts, function(a, b)
+				return a.N ~= "Floor" and b.N == "Floor"
+			end)
+			for _, part in parts do
+				ShipService:RemovePart(player, Grid.GetKey(part))
+			end
 		else
-			warn(`No space for {name}`)
+			local space = Grid.FindSpace(PlayerDataService:Get(player, "Ship"), name)
+			if space then
+				ShipService:PlacePart(player, space)
+			else
+				warn(`No space for {name}`)
+			end
 		end
 	end)
 end

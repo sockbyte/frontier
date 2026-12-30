@@ -81,9 +81,15 @@ Iris:Connect(function()
 		citadelMenu(voyage)
 	end
 
-	Iris.Text({ `Essence {voyage.Essence}, cargo {#data:Get("Ship").Cargo}` })
-	if RunService:IsStudio() and Iris.Button({ "Add crate" }).clicked() then
-		VoyageNetworking.DebugAddCargo:FireServer("Crate")
+	Iris.Text({ `Essence {voyage.Essence}, ship parts {#data:Get("Ship").Parts}` })
+	if RunService:IsStudio() then
+		Iris.SameLine()
+		for _, name in { "Cabin", "Treasure", "Clear" } do
+			if Iris.Button({ name }).clicked() then
+				VoyageNetworking.DebugBuild:FireServer(name)
+			end
+		end
+		Iris.End()
 	end
 	Iris.Text({ status })
 	Iris.End()

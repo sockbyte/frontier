@@ -1,0 +1,18 @@
+--!strict
+type PartDef = {
+	Size: Vector2, -- Footprint in grid squares. Pieces with no depth sit on the edges between squares.
+	Wood: number, -- Cost
+	IsFloor: boolean?,
+	IsStairs: boolean?, -- Leaves an opening in the floor above
+}
+
+-- What players can build. Names are saved on players and shared with ItemDefs, so
+-- never rename, remove or reuse one. Costs are placeholders.
+return {
+	Wall = { Size = Vector2.new(1, 0), Wood = 1 },
+	Window = { Size = Vector2.new(1, 0), Wood = 1 },
+	Door = { Size = Vector2.new(2, 0), Wood = 2 },
+	Floor = { Size = Vector2.new(1, 1), Wood = 1, IsFloor = true },
+	Stairs = { Size = Vector2.new(1, 3), Wood = 3, IsStairs = true },
+	Chest = { Size = Vector2.new(2, 1), Wood = 3 },
+} :: { [string]: PartDef }

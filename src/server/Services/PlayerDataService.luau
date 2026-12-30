@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Util = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Util"))
 local Grid = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Grid"))
 local VoyageDefs = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("VoyageDefs"))
+local ProfileNetworking = require(ReplicatedStorage:WaitForChild("Network"):WaitForChild("ProfileNetworking"))
 local Signal = require(game:GetService("ReplicatedStorage"):WaitForChild("Packages"):WaitForChild("Signal"))
 
 local ProfileStore = require(game.ServerStorage.Packages.ProfileStore)
@@ -75,7 +76,7 @@ local SLOT_DATA_TEMPLATE: SlotData = {
 		{ N = "ShortSword", Q = 1 },
 		{ N = "Apple", Q = 2 },
 	},
-	Ship = { Class = "Sloop", Cargo = {}, Decor = {} },
+	Ship = { Class = "Sloop", Wood = 0, Builders = {}, Parts = {} },
 	Voyage = VoyageDefs.Docked,
 }
 
@@ -300,6 +301,11 @@ local function onPlayerAdded(player: Player)
 		for _, slot: Slot in profile.Data.Slots do
 			local slotData = slot.SlotData :: { [string]: any }
 
+			-- Resets test ships saved before building existed. Remove before release.
+			if slotData.Ship and not slotData.Ship.Parts then
+				slotData.Ship = nil
+			end
+
 			for k, v in pairs(SLOT_DATA_TEMPLATE :: { [string]: any }) do
 				if slotData[k] == nil then
 					-- Copy tables, so slots never share (and mutate) the template's.
@@ -396,6 +402,23 @@ function PlayerDataService:SetPlayerSlot(player: Player, slotNumber: number): (b
 	PlayerDataService.SlotSet:Fire(player, slot.SlotData)
 
 	return true, nil
+end
+
+-- Summarises every slot, for players to choose from.
+function PlayerDataService:GetSlots(player: Player): { ProfileNetworking.SlotInfo }
+	local profileData = getProfileData(player)
+	local slots = {}
+	for i, slot in if profileData then profileData.Slots else {} do
+		local data = slot.SlotData
+		slots[i] = {
+			LastAccessed = slot.LastAccessed,
+			Lunari = data.Lunari,
+			Ship = data.Ship.Class,
+			Parts = #data.Ship.Parts,
+			Ring = data.Voyage.Ring,
+		}
+	end
+	return slots
 end
 
 -- Returns 0 if the player hasn't selected a slot.

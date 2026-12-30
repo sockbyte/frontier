@@ -1,12 +1,19 @@
 --!strict
 type ItemDef = {
-	Size: Vector2, -- Footprint in grid cells
+	Kind: "Minor" | "Major", -- Minor goes in the backpack, Major is carried by hand
 	Value: number,
+	Carry: number?, -- How many fit in your hands, if more than 1
+	Wood: number?, -- Turns into this much wood on the ship
+	Size: Vector2?, -- Footprint in grid squares, if it's placed on the ship
 }
 
 -- Names are saved on players, so never rename or remove one. Values are placeholders.
 return {
-	Apple = { Size = Vector2.new(1, 1), Value = 1 },
-	Crate = { Size = Vector2.new(2, 2), Value = 10 },
-	Plank = { Size = Vector2.new(1, 3), Value = 5 },
+	Apple = { Kind = "Minor", Value = 1 },
+	Rose = { Kind = "Minor", Value = 2 },
+	IronOre = { Kind = "Minor", Value = 5 },
+
+	Log = { Kind = "Major", Value = 1, Carry = 3, Wood = 1 },
+	Torch = { Kind = "Major", Value = 5, Size = Vector2.new(1, 1) },
+	Treasure = { Kind = "Major", Value = 50, Size = Vector2.new(2, 2) },
 } :: { [string]: ItemDef }

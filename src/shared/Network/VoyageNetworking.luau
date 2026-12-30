@@ -10,7 +10,7 @@ local remotes = {
 	Return = Net:DefineRequest("Voyage/Return"),
 	Resume = Net:DefineRequest("Voyage/Resume"),
 
-	DebugAddCargo = Net:DefineEvent("Voyage/DebugAddCargo", Net.String), -- Studio only
+	DebugBuild = Net:DefineEvent("Voyage/DebugBuild", Net.String), -- Studio only
 }
 
 return remotes :: typeof(remotes)
