@@ -19,7 +19,9 @@ local lines: WireframeHandleAdornment
 local added: RBXScriptConnection
 local ghost: Model? = nil
 
-local highlight = Util.createHighlight({ FillTransparency = 0.4, OutlineTransparency = 1, Parent = workspace })
+-- Off without a model, or it would color the whole workspace
+local highlight =
+	Util.createHighlight({ FillTransparency = 0.4, OutlineTransparency = 1, Parent = workspace, Enabled = false })
 
 local function drawLines(class: string): WireframeHandleAdornment
 	local adornment = Instance.new("WireframeHandleAdornment")
@@ -71,8 +73,7 @@ end
 function Preview.Stop(): ()
 	added:Disconnect()
 	lines:Destroy()
-	clearGhost()
-	highlight.Adornee = nil
+	Preview.Highlight(nil, false)
 	topFloor = math.huge
 	updateFloors()
 end
@@ -101,6 +102,7 @@ function Preview.Highlight(model: Model?, isAllowed: boolean): ()
 		clearGhost()
 	end
 	highlight.Adornee = model
+	highlight.Enabled = model ~= nil
 	highlight.FillColor = if isAllowed then UI.Colors.Good else UI.Colors.Bad
 end
 
@@ -110,8 +112,7 @@ function Preview.ShowGhost(data: Grid.Ship, part: Grid.Part, isAllowed: boolean)
 		local model = PartModels.Create(part.N)
 		model.Name = part.N
 		for _, block in model:GetChildren() :: { any } do
-			block.CanCollide = false
-			block.Transparency = 0.5
+			block.CanCollide = false -- And not see-through, as highlights skip parts that are
 		end
 		model.Parent = workspace
 		ghost = model
