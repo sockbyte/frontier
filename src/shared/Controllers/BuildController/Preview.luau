@@ -32,15 +32,20 @@ local function drawLines(class: string): WireframeHandleAdornment
 	adornment.Transparency = 0.6
 	adornment.SizeRelativeOffset = Vector3.yAxis -- The deck's surface
 
-	local squares = ShipDefs[class].Grid
-	local half = squares * Grid.CellSize / 2
-	for i = 0, squares.X do
-		local x = i * Grid.CellSize - half.X
-		adornment:AddLine(Vector3.new(x, 0, -half.Y), Vector3.new(x, 0, half.Y))
-	end
-	for i = 0, squares.Y do
-		local z = i * Grid.CellSize - half.Y
-		adornment:AddLine(Vector3.new(-half.X, 0, z), Vector3.new(half.X, 0, z))
+	-- Each square's low sides, and past the last ones to close them
+	local deck = ShipDefs[class].Deck
+	local columns, rows = #deck[1], #deck
+	for x = 1, columns + 1 do
+		for y = 1, rows + 1 do
+			local corner = Vector3.new(x - 1 - columns / 2, 0, y - 1 - rows / 2) * Grid.CellSize
+			local isDeck = Grid.HasSquare(class, x, y)
+			if isDeck or Grid.HasSquare(class, x, y - 1) then
+				adornment:AddLine(corner, corner + Vector3.xAxis * Grid.CellSize)
+			end
+			if isDeck or Grid.HasSquare(class, x - 1, y) then
+				adornment:AddLine(corner, corner + Vector3.zAxis * Grid.CellSize)
+			end
+		end
 	end
 	return adornment
 end

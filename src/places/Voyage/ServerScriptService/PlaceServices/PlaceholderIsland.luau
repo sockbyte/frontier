@@ -5,7 +5,7 @@ local Players = game:GetService("Players")
 
 local RADIUS = 270
 local HEIGHT = 3
-local DOCK_DISTANCE = 300
+local DOCK_DISTANCE = 302
 
 local BARK = Color3.fromRGB(62, 54, 64)
 local LEAVES = {

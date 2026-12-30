@@ -83,24 +83,15 @@ local function showMaterials(ship: Model, materials: { [string]: number }): ()
 	end
 end
 
--- Grey-box hull until there are real ship models.
+-- A hull that moves as one. Its model says where its Spawn and Hold are.
 local function buildHull(class: string): Model
-	local ship = Instance.new("Model")
-	local deck = PartModels.CreateDeck(class, ship)
-	ship.PrimaryPart = deck
-
-	local spawnLocation = Instance.new("SpawnLocation")
-	spawnLocation.Name = "Spawn"
-	spawnLocation.Size = Vector3.new(6, 0.2, 6)
-	attach(ship, spawnLocation, CFrame.new(0, spawnLocation.Size.Y / 2, deck.Size.Z / 2 - 5))
-
-	local hold = Instance.new("Part")
-	hold.Name = "Hold"
-	hold.Size = Vector3.new(5, 0.4, 5.4)
-	hold.Color = Color3.fromRGB(74, 56, 42)
-	hold.Material = Enum.Material.Wood
-	attach(ship, hold, CFrame.new(-9, hold.Size.Y / 2, deck.Size.Z / 2 - 5))
-
+	local ship = PartModels.CreateHull(class)
+	local deck = ship.PrimaryPart :: BasePart
+	for _, block in ship:GetChildren() :: { any } do
+		if block ~= deck then
+			Util.attach(deck, block, block:GetPivot())
+		end
+	end
 	return ship
 end
 

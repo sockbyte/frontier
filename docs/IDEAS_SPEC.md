@@ -131,6 +131,8 @@ Inspired by Lithmere's open-water travel, with a seamless visual arrival at the 
   - Walls sit on the edges between squares *(to be playtested)*.
   - The wood is dark, with lighter floors and reddish roofs.
   - Ships can have several floors, set per hull. The starter hull supports 2.
+  - Each hull's grid follows the shape of its deck. The masts and the wheel take up their squares, and the raised bow is kept free for spawning and the wood pile.
+  - If a hull changes shape, ships that no longer fit are taken apart: materials are refunded, and chests and items are moved to where there's room.
   - Windows come framed in wood, iron or steel, or as edgeless glass in several shapes.
   - Trusses are columns that players can climb. Steel beams span gaps and leave room to walk underneath.
   - Upper floor tiles need a wall, truss or beam below or a tile beside them. Nothing collapses when one is removed.

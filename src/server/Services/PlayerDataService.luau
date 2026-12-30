@@ -346,6 +346,7 @@ local function onPlayerAdded(player: Player)
 
 			reconcile(slotData, SLOT_DATA_TEMPLATE)
 			reconcile(slotData.Voyage, VoyageDefs.Docked)
+			Grid.Refit(slotData.Ship)
 		end
 
 		profile.OnSessionEnd:Connect(function()

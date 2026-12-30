@@ -231,7 +231,11 @@ local function createMenuSlot(index: number, menu: string, picture: any, key: st
 			local current = use(picture)
 			local icon = current and UI.Icon(scope, current)
 			if icon then
-				icon.Position = UDim2.fromOffset(3, 3) -- Clear of the letter
+				icon.Position = UDim2.new(0.5, 3, 0.5, 3) -- Clear of the letter
+				icon.AnchorPoint = Vector2.new(0.5, 0.5)
+				if typeof(current) == "Instance" then
+					icon.Size = UDim2.fromScale(1.4, 1.4) -- Ships are long, so they leave a lot of room
+				end
 			end
 			return icon
 		end),

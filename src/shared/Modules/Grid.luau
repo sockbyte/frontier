@@ -46,6 +46,12 @@ local function getSize(name: string): Vector2?
 	return def and def.Size
 end
 
+-- How many squares a class spans across and along, whether they're part of its deck or not.
+local function getGrid(class: string): Vector2
+	local deck = ShipDefs[class].Deck
+	return Vector2.new(#deck[1], #deck)
+end
+
 local function footprint(part: Part): Vector2
 	local size = getSize(part.N) :: Vector2
 	return if part.R % 2 == 0 then size else Vector2.new(size.Y, size.X)
@@ -63,6 +69,12 @@ end
 
 local function isEdge(part: Part?): boolean
 	return part ~= nil and (getSize(part.N) :: Vector2).Y == 0
+end
+
+-- What a class has at a square, see ShipDefs.
+local function getSquare(class: string, x: number, y: number): string
+	local row = ShipDefs[class].Deck[y]
+	return if row and x >= 1 and x <= #row then row:sub(x, x) else "."
 end
 
 local function key(layer: Layer, x: number, y: number, f: number): string
@@ -169,19 +181,45 @@ local function isSupported(claims: Claims, part: Part): boolean
 	return true
 end
 
+-- Whether a part is over the deck, with nothing of the ship itself in its way.
+local function isOnDeck(class: string, part: Part): boolean
+	local size, grid = footprint(part), getGrid(class)
+	-- Also keeps out anything that isn't a real number
+	if not (part.X >= 1 and part.Y >= 1 and part.X <= grid.X + 1 and part.Y <= grid.Y + 1) then
+		return false
+	end
+
+	for x = part.X, part.X + math.max(size.X, 1) - 1 do
+		for y = part.Y, part.Y + math.max(size.Y, 1) - 1 do
+			local isFree
+			if size.Y == 0 then
+				isFree = Grid.HasSquare(class, x, y) or Grid.HasSquare(class, x, y - 1)
+			elseif size.X == 0 then
+				isFree = Grid.HasSquare(class, x, y) or Grid.HasSquare(class, x - 1, y)
+			elseif isFloor(part) or isRoof(part) then
+				isFree = Grid.HasSquare(class, x, y)
+			else
+				local square = getSquare(class, x, y)
+				isFree = square == "#" or (square == "o" and part.F > 1)
+			end
+
+			if not isFree then
+				return false
+			end
+		end
+	end
+	return true
+end
+
 local function fits(ship: Ship, claims: Claims, part: Part): boolean
 	local def = ShipDefs[ship.Class]
-	local size = footprint(part)
 	local partDef = PartDefs[part.N]
 	local topFloor = if partDef and partDef.IsStairs then part.F + 1 else part.F
 
-	local inside = part.X >= 1
-		and part.Y >= 1
-		and part.F >= 1
-		and part.X + size.X - 1 <= def.Grid.X
-		and part.Y + size.Y - 1 <= def.Grid.Y
+	local isInside = part.F >= 1
 		and topFloor <= (if isRoof(part) then def.Floors + 1 else def.Floors)
-	if not inside or #ship.Parts >= def.MaxParts then
+		and isOnDeck(ship.Class, part)
+	if not isInside or #ship.Parts >= def.MaxParts then
 		return false
 	end
 
@@ -191,6 +229,11 @@ local function fits(ship: Ship, claims: Claims, part: Part): boolean
 		end
 	end
 	return isSupported(claims, part)
+end
+
+-- Whether there's any deck at a square.
+function Grid.HasSquare(class: string, x: number, y: number): boolean
+	return getSquare(class, x, y) ~= "."
 end
 
 -- Identifies a part on its ship. Unique, as no other part can claim the same place.
@@ -262,12 +305,12 @@ function Grid.FindSpace(ship: Ship, name: string): Part?
 		return nil
 	end
 
-	local def = ShipDefs[ship.Class]
+	local grid = getGrid(ship.Class)
 	local claims = getAllClaims(ship)
-	for f = 1, def.Floors do
+	for f = 1, ShipDefs[ship.Class].Floors do
 		for r = 0, 1 do
-			for y = 1, def.Grid.Y + 1 do
-				for x = 1, def.Grid.X + 1 do
+			for y = 1, grid.Y + 1 do
+				for x = 1, grid.X + 1 do
 					local part: Part = { N = name, X = x, Y = y, F = f, R = r }
 					if fits(ship, claims, part) then
 						return part
@@ -279,17 +322,44 @@ function Grid.FindSpace(ship: Ship, name: string): Part?
 	return nil
 end
 
+-- Takes a ship apart if its class has changed shape since it was built. Materials are refunded,
+-- and chests and items go wherever there's room, or stay where they were.
+function Grid.Refit(ship: Ship): ()
+	local fitsAll = true
+	for _, part in ship.Parts do
+		fitsAll = fitsAll and isOnDeck(ship.Class, part)
+	end
+	if fitsAll then
+		return
+	end
+
+	local old = ship.Parts
+	ship.Parts = {}
+	for _, part in old do
+		local def = PartDefs[part.N]
+		if def and not def.Slots then
+			for material, amount in def.Cost do
+				ship.Materials[material] = (ship.Materials[material] or 0) + amount
+			end
+		else
+			local new = Grid.FindSpace(ship, part.N) or part
+			new.Items, new.Crew = part.Items, part.Crew
+			table.insert(ship.Parts, new)
+		end
+	end
+end
+
 -- Where the bottom of a part sits, relative to the center of the deck's surface.
 function Grid.GetOffset(ship: Ship, part: Part): CFrame
 	local corner = Vector2.new(part.X - 1, part.Y - 1)
-	local center = (corner + (footprint(part) - ShipDefs[ship.Class].Grid) / 2) * Grid.CellSize
+	local center = (corner + (footprint(part) - getGrid(ship.Class)) / 2) * Grid.CellSize
 	return CFrame.new(center.X, (part.F - 1) * Grid.FloorHeight, center.Y) * CFrame.Angles(0, part.R * math.pi / 2, 0)
 end
 
 -- The placement closest to a point, which is relative to the center of the deck's
 -- surface. Pieces with no depth turn to face the nearest edge, and rotating flips them.
 function Grid.Snap(ship: Ship, name: string, point: Vector3, floor: number, rotation: number): Part
-	local corner = Vector2.new(point.X, point.Z) / Grid.CellSize + ShipDefs[ship.Class].Grid / 2
+	local corner = Vector2.new(point.X, point.Z) / Grid.CellSize + getGrid(ship.Class) / 2
 	local part: Part = { N = name, X = 0, Y = 0, F = floor, R = rotation }
 	if isEdge(part) then
 		local toEdgeY, toEdgeX = math.abs(corner.X - math.round(corner.X)), math.abs(corner.Y - math.round(corner.Y))

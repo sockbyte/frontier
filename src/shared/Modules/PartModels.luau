@@ -1,8 +1,10 @@
 --!strict
 --[[
 	Builds the model of a ship part, item or tool, standing on the origin. Shared, so
-	the client can preview it. All grey-box until there are real models.
+	the client can preview it. All but the hulls are grey-box until there are real models.
 ]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Grid = require(script.Parent:WaitForChild("Grid"))
 local ItemDefs = require(script.Parent:WaitForChild("ItemDefs"))
@@ -13,13 +15,10 @@ local CELL = Grid.CellSize
 local WALL = Grid.FloorHeight
 local THICKNESS = 0.5
 local ROOF = 2
-local DECK_HEIGHT = 4
-local DECK_MARGIN = Vector2.new(8, 24) -- Walking space around the grid
 
 type Look = { Color: Color3, Material: Enum.Material, Transparency: number? }
 
 local WOOD: Look = { Color = Color3.fromRGB(112, 82, 64), Material = Enum.Material.Wood }
-local DECK: Look = { Color = Color3.fromRGB(105, 80, 58), Material = Enum.Material.Wood }
 local TRIM: Look = { Color = Color3.fromRGB(138, 80, 54), Material = Enum.Material.Wood }
 local PANEL: Look = { Color = Color3.fromRGB(168, 130, 102), Material = Enum.Material.Wood }
 local BIRCH: Look = { Color = Color3.fromRGB(205, 189, 145), Material = Enum.Material.Wood }
@@ -249,21 +248,24 @@ function PartModels.Create(name: string): Model
 	return model
 end
 
--- What a ship is built on, in the middle of the origin. The bow points along -Z.
-function PartModels.CreateDeck(class: string, parent: Model): BasePart
-	local size = ShipDefs[class].Grid * CELL + DECK_MARGIN
-	local deck = add(parent, DECK, Vector3.new(size.X, DECK_HEIGHT, size.Y), 0, -DECK_HEIGHT / 2)
-	deck.Name = "Deck"
-	return deck
+-- What a ship is built on, with its deck as PrimaryPart. The bow points along -Z.
+function PartModels.CreateHull(class: string): Model
+	return ReplicatedStorage:WaitForChild("Assets"):WaitForChild(ShipDefs[class].Model):Clone() :: Model
 end
 
--- A whole ship, only for pictures.
+-- A whole ship, only for pictures. Without its rigging, which would leave the rest tiny.
 function PartModels.CreateShip(ship: Grid.Ship): Model
-	local model = Instance.new("Model")
-	PartModels.CreateDeck(ship.Class, model)
+	local model = PartModels.CreateHull(ship.Class)
+	model:PivotTo(CFrame.identity)
+	local surface = CFrame.new(0, (model.PrimaryPart :: BasePart).Size.Y / 2, 0)
+	for _, block in model:GetChildren() :: { any } do
+		if block.Transparency == 1 or block:HasTag("Rigging") then
+			block:Destroy()
+		end
+	end
 	for _, part in ship.Parts do
 		local partModel = PartModels.Create(part.N)
-		partModel:PivotTo(CFrame.new(0, DECK_HEIGHT / 2, 0) * Grid.GetOffset(ship, part))
+		partModel:PivotTo(surface * Grid.GetOffset(ship, part))
 		for _, block in partModel:GetChildren() do
 			block.Parent = model
 		end

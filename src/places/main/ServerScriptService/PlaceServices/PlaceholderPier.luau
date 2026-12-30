@@ -7,8 +7,8 @@ local Players = game:GetService("Players")
 local ORIGIN = CFrame.new(0, 0, 3000)
 local WIDTH = 16
 local TOP = 3 -- Level with the decks
-local DOCK_SPACING = 32
-local DOCK_DISTANCE = WIDTH / 2 + 28 -- Leaves a small gap to the bow of a Sloop
+local DOCK_SPACING = 84 -- Ships lie alongside, one behind the other
+local DOCK_DISTANCE = WIDTH / 2 + 9.5 -- Leaves a small gap to the side of a Sloop
 
 local PlaceholderPier = {}
 
@@ -30,14 +30,14 @@ function PlaceholderPier:Start(): ()
 	local pier = Instance.new("Model")
 	pier.Name = "PlaceholderPier"
 
-	local length = (math.ceil(Players.MaxPlayers / 2) + 1) * DOCK_SPACING
+	local length = math.ceil(Players.MaxPlayers / 2) * DOCK_SPACING
 	local wood = Color3.fromRGB(105, 80, 58)
 	createPart(pier, Vector3.new(WIDTH, 4, length), CFrame.new(0, TOP - 2, length / 2), wood)
 
 	for i = 0, Players.MaxPlayers - 1 do
 		local side = if i % 2 == 0 then 1 else -1
-		local position = CFrame.new(side * DOCK_DISTANCE, 1, (i // 2 + 1.5) * DOCK_SPACING)
-		local dock = createPart(pier, Vector3.one, position * CFrame.Angles(0, side * math.pi / 2, 0), wood)
+		local position = CFrame.new(side * DOCK_DISTANCE, 1, (i // 2 + 0.6) * DOCK_SPACING)
+		local dock = createPart(pier, Vector3.one, position, wood)
 		dock.Transparency = 1
 		dock.CanCollide = false
 		dock.CanQuery = false

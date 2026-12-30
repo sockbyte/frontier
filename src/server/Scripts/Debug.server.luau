@@ -18,10 +18,10 @@ if game:GetService("RunService"):IsStudio() then
 	local InventoryService = require(game:GetService("ServerScriptService").Services.InventoryService)
 	local ShipService = require(game:GetService("ServerScriptService").Services.ShipService)
 
-	-- A two-floor cabin with stairs and a roof, 4 squares wide and 5 long
+	-- A two-floor cabin with stairs and a roof, 4 squares wide and 5 long, between the mast and the wheel
 	local function buildCabin(player: Player)
 		local function place(name: string, x: number, y: number, f: number, r: number)
-			if not ShipService:PlacePart(player, { N = name, X = x, Y = y, F = f, R = r }) then
+			if not ShipService:PlacePart(player, { N = name, X = x, Y = y + 5, F = f, R = r }) then
 				warn(`Couldn't place {name} at {x}, {y} on floor {f}`)
 			end
 		end
@@ -82,7 +82,7 @@ if game:GetService("RunService"):IsStudio() then
 		elseif name == "Board" then
 			local ship = ShipService:Get(player.UserId)
 			if ship then
-				player.Character:PivotTo(ship:GetPivot() * CFrame.new(0, 6, 20))
+				player.Character:PivotTo(ship:GetPivot() * CFrame.new(0, 6, 15))
 			end
 		else
 			local space = Grid.FindSpace(PlayerDataService:Get(player, "Ship"), name)
