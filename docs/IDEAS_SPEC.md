@@ -4,6 +4,31 @@
 
 ---
 
+## Working Preferences
+
+How to work on this project. These apply to everything below.
+
+**Code**
+- Match the game's existing code style.
+- Minimal, concise and boilerplate-free. Don't overbuild.
+- Modular and well compartmentalized. This is the backbone of the game, so later systems have to slot in easily.
+- Reuse what's already in the project before adding something new, and drop what isn't needed.
+
+**Process**
+- Plan first, and present the plan before executing.
+- Ask when unsure instead of guessing.
+- Keep features testable end-to-end, using Iris windows for dev testing.
+- Keep technical detail out of this spec. It describes the design only.
+
+**UI & Art**
+- UI is minimal and modern, nothing super fancy, with no text everywhere explaining what things do.
+- Fantastic Frontier art style: simple, blocky shapes (e.g. square logs).
+
+**Ownership**
+- Terrain and procedural generation are handled by another dev. Build the core logic so it's easy to wire into later.
+
+---
+
 ## 1. High-Level Pitch & Tone
 
 A **Fantastic Frontier–inspired** procedurally generated exploration and soft-extraction voyage game built on Roblox.
@@ -91,6 +116,20 @@ Inspired by Lithmere's open-water travel, with a seamless visual arrival at the 
   - Some items discovered on voyages are **decorative** and can be kept on your ship instead of sold.
   - Additional decorations can be purchased at the Citadel.
   - Permanent decorations and ship upgrades are always bolted down and safe.
+- **Ship Building:**
+  - An in-game editor places primitives (walls, windows in walls, etc.) on a visible grid of small squares.
+  - Pieces cost wood, which is chopped on islands and carried back to the ship.
+  - Walls sit on the edges between squares *(to be playtested)*.
+  - Ships can have several floors, set per hull. The starter hull supports 2.
+  - Bigger hulls can eventually be bought, with more floors, more space and different stats.
+  - Only the captain can build, but a permission panel in the editor lets them give others access.
+  - EVE-style customization (rigs and such) is future content.
+- **Gathering & Carrying:**
+  - Small finds (flowers, ores) go in the backpack, and can be stored in crates/chests on the ship.
+  - Large finds (torches, treasures) are carried by hand and have to be placed on the ship.
+  - Chopped trees drop square logs. A player can carry up to 3, and loading them on the ship adds to its building wood.
+  - The player inventory isn't fully settled yet.
+- **Loot Split:** Loot is split between the crew. The captain keeps the ship.
 - **Ship Upgrades *(TBA — planned)*:**
   - Currency from selling voyage hauls funds better gear, more efficient **Astral Drives** (extending voyage length and unlocking outer Security rings), and ship/utility upgrades.
 
