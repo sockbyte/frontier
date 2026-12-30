@@ -10,7 +10,7 @@ local VoyageDefs = require(ReplicatedStorage.Modules.VoyageDefs)
 local VoyageNetworking = require(ReplicatedStorage.Network.VoyageNetworking)
 local player = Players.LocalPlayer
 
-local position, size = Iris.State(Vector2.new(470, 0)), Iris.State(Vector2.new(420, 280)) -- Clear of the game's menus
+local position, size = Iris.State(Vector2.zero), Iris.State(Vector2.new(420, 280))
 local ringState = Iris.State(1)
 local joining = {} -- UserId -> whether they're coming, for everyone who's been aboard
 local data = nil
@@ -127,4 +127,5 @@ end)
 
 Replion.Client:AwaitReplion("PlayerData", function(replion)
 	data = replion
+	position:set(Vector2.new(workspace.CurrentCamera.ViewportSize.X - 440, 0)) -- Clear of the game's menus
 end)

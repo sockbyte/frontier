@@ -1,6 +1,7 @@
 --!strict
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Replion = require(ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Replion"))
@@ -185,7 +186,12 @@ function ShipService:Sail(ship: Model, goal: CFrame, duration: number): ()
 	orientation.Parent = attachment
 
 	deck.Anchored = false
-	deck:SetNetworkOwner(nil)
+	-- Building resets the owner, and a player getting the ship would throw everyone off
+	local keepingOwner = RunService.Heartbeat:Connect(function()
+		if deck:GetNetworkOwnershipAuto() then
+			deck:SetNetworkOwner(nil)
+		end
+	end)
 
 	local tween = TweenService:Create(
 		position,
@@ -195,6 +201,7 @@ function ShipService:Sail(ship: Model, goal: CFrame, duration: number): ()
 	tween:Play()
 	tween.Completed:Wait()
 
+	keepingOwner:Disconnect()
 	deck.Anchored = true
 	attachment:Destroy()
 end

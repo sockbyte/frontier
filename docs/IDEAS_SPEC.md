@@ -22,6 +22,7 @@ How to work on this project. These apply to everything below.
 
 **UI & Art**
 - UI is minimal and modern, nothing super fancy, with no text everywhere explaining what things do.
+- Menus share one look, set by the build menu: a light panel on the left with orange tabs, tiles and a footer. Only one is open at a time.
 - Fantastic Frontier art style: simple, blocky shapes (e.g. square logs).
 
 **Ownership**
@@ -119,6 +120,7 @@ Inspired by Lithmere's open-water travel, with a seamless visual arrival at the 
 - **Ship Building:**
   - An in-game editor places primitives (walls, windows in walls, etc.) on a visible grid of small squares.
   - Pieces are picked from a catalog with tabs for wooden and structural ones.
+  - Players can build whenever they're on the ship, including while it sails in.
   - Pieces cost wood, which is chopped on islands and carried back to the ship.
   - Walls sit on the edges between squares *(to be playtested)*.
   - The wood is dark, with lighter floors and reddish roofs.
@@ -134,6 +136,8 @@ Inspired by Lithmere's open-water travel, with a seamless visual arrival at the 
   - **Minor** finds (flowers, ores) go in the backpack, and can be stored in crates/chests on the ship.
   - **Major** finds (torches, treasures) are carried by hand and have to be placed on the ship.
   - Chopped trees drop square logs. A player can carry up to 3, and loading them on the ship adds to its building wood.
+  - A hotbar has 7 slots for tools, then the inventory (8 or I) and build mode (9 or B). Build is greyed out off the ship, and pressing it says why.
+  - Opening a chest splits the inventory in two, with the chest below. Clicking an item moves it across.
   - The player inventory isn't fully settled yet.
 - **Crews & Loot Split:**
   - The captain picks the crew from whoever is aboard when they launch.

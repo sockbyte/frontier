@@ -21,6 +21,8 @@ local ItemDefs = require(Modules:WaitForChild("ItemDefs"))
 local PartDefs = require(Modules:WaitForChild("PartDefs"))
 local ShipDefs = require(Modules:WaitForChild("ShipDefs"))
 local Ships = require(Modules:WaitForChild("Ships"))
+local UI = require(Modules:WaitForChild("UI"))
+local Util = require(Modules:WaitForChild("Util"))
 local BuildNetworking = require(ReplicatedStorage:WaitForChild("Network"):WaitForChild("BuildNetworking"))
 local BuildMenu = require(script:WaitForChild("BuildMenu"))
 local Preview = require(script:WaitForChild("Preview"))
@@ -35,13 +37,15 @@ local player = Players.LocalPlayer
 local scope = Fusion.scoped(Fusion)
 local state: BuildMenu.State = {
 	Ship = scope:Value(nil :: Grid.Ship?),
-	CanEnter = scope:Value(false),
 	CanBuild = scope:Value(false),
 	IsBuilding = scope:Value(false),
 	Selected = scope:Value(nil :: string?),
 	Floor = scope:Value(1),
 	Crew = scope:Value({} :: { number }),
 }
+
+-- State of why they can't enter build mode right now, or nil if they can
+BuildController.Problem = scope:Value("" :: string?)
 
 local captainId: number? = nil -- Whose ship they're on
 local pointer = Vector2.zero -- In the viewport
@@ -59,10 +63,7 @@ local function getAboard(): number?
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local aboard = Ships.GetAboard(player)
-	if not aboard or not humanoid or humanoid.Health <= 0 then
-		return nil
-	end
-	return if (Ships.Get(aboard) :: Model):GetAttribute("Phase") == "Docking" then nil else aboard
+	return if humanoid and humanoid.Health > 0 then aboard else nil
 end
 
 -- The item in their hands, if it can be placed.
@@ -77,15 +78,16 @@ local function setFloor(floor: number): ()
 end
 
 local function stop(): ()
+	UI.CloseMenu("Build")
 	state.IsBuilding:set(false)
 	Preview.Stop()
 end
 
-local function toggle(): ()
+function BuildController:Toggle(): ()
 	if peek(state.IsBuilding) then
 		stop()
 		return
-	elseif not peek(state.CanEnter) then
+	elseif peek(BuildController.Problem) then
 		return
 	end
 
@@ -97,6 +99,7 @@ local function toggle(): ()
 
 	moving, target, rotation = nil, nil, 0
 	state.Selected:set(nil)
+	UI.Menu:set("Build")
 	state.IsBuilding:set(true)
 	Preview.Start(ship, data.Class)
 	setFloor(math.clamp(math.floor(height / Grid.FloorHeight) + 1, 1, ShipDefs[data.Class].Floors))
@@ -174,7 +177,7 @@ local function update(): ()
 	local aboard = getAboard()
 	local replion = aboard and (Replion.Client :: any):GetReplion(`Ship{aboard}`)
 	local data = replion and replion:Get("Ship") :: Grid.Ship?
-	if peek(state.IsBuilding) and aboard ~= captainId then
+	if peek(state.IsBuilding) and (aboard ~= captainId or peek(UI.Menu) ~= "Build") then
 		stop()
 	end
 	captainId = aboard
@@ -185,10 +188,15 @@ local function update(): ()
 	local canBuild = aboard ~= nil and data ~= nil and Ships.CanBuild(player, aboard, data)
 	local isCrew = data ~= nil and player:GetAttribute("CaptainId") == aboard
 	state.CanBuild:set(canBuild)
-	state.CanEnter:set(canBuild or (isCrew and getHeld() ~= nil))
+	BuildController.Problem:set(
+		if not aboard
+			then "You're not on your ship"
+			elseif canBuild or (isCrew and getHeld() ~= nil) then nil
+			else "You can't build on this ship"
+	)
 
 	if peek(state.IsBuilding) then
-		if peek(state.CanEnter) then
+		if not peek(BuildController.Problem) then
 			updateTarget(Ships.Get(aboard :: number) :: Model, data :: Grid.Ship)
 		else
 			stop()
@@ -231,21 +239,8 @@ local function updateCrew(): ()
 	state.Crew:set(crew)
 end
 
-local function createAction(context: InputContext, name: string, keys: { Enum.KeyCode }): InputAction
-	local action = Instance.new("InputAction")
-	action.Name = name
-	for _, key in keys do
-		local binding = Instance.new("InputBinding")
-		binding.KeyCode = key
-		binding.Parent = action
-	end
-	action.Parent = context
-	return action
-end
-
 function BuildController:Start(): ()
 	BuildMenu.Create(scope, state, {
-		Toggle = toggle,
 		Select = select,
 		Rotate = rotate,
 		NextFloor = nextFloor,
@@ -256,11 +251,10 @@ function BuildController:Start(): ()
 
 	local context = Instance.new("InputContext")
 	context.Name = "Build"
-	createAction(context, "Toggle", { Enum.KeyCode.B }).Pressed:Connect(toggle)
-	createAction(context, "Rotate", { Enum.KeyCode.R }).Pressed:Connect(rotate)
-	createAction(context, "NextFloor", { Enum.KeyCode.F }).Pressed:Connect(nextFloor)
+	Util.createAction(context, "Rotate", { Enum.KeyCode.R }).Pressed:Connect(rotate)
+	Util.createAction(context, "NextFloor", { Enum.KeyCode.F }).Pressed:Connect(nextFloor)
 
-	local point = createAction(context, "Point", { Enum.KeyCode.MousePosition, Enum.KeyCode.TouchPosition })
+	local point = Util.createAction(context, "Point", { Enum.KeyCode.MousePosition, Enum.KeyCode.TouchPosition })
 	point.Type = Enum.InputActionType.ViewportPosition
 	point.StateChanged:Connect(function(position: Vector2)
 		pointer = position

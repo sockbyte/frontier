@@ -1,8 +1,14 @@
 --!strict
--- The look every menu shares, and the pieces they're built from.
+--[[
+	The look every menu shares, and the pieces they're built from. A menu is a dock
+	above the hotbar with a window in it, and maybe a bar beside that. Windows have
+	tabs, scrolling lists of sections and a footer.
+]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
 
 local Fusion = require(ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Fusion"))
 local PartModels = require(script.Parent:WaitForChild("PartModels"))
@@ -10,24 +16,43 @@ local Util = require(script.Parent:WaitForChild("Util"))
 
 local Children, OnEvent = Fusion.Children, Fusion.OnEvent
 
+local MARGIN = 12
+local TAB_HEIGHT = 60
+local FOOTER_HEIGHT = 76
+local TILE_SIZE = 82
+local WINDOW_SIZE = Vector2.new(382, 720) -- At most, which fits four tiles in a row
+
 type Scope = Fusion.Scope<typeof(Fusion)>
+type Use = (any) -> any -- Fusion's own type trips up the checker
 type Props = { [any]: any }
 
 local UI = {}
 
+UI.Gap = 6
+UI.HotbarHeight = 56
+UI.ToolSize = 44
+
 UI.Colors = {
-	Panel = Color3.fromRGB(24, 25, 29),
-	Button = Color3.fromRGB(42, 44, 51),
-	Selected = Color3.fromRGB(86, 92, 108),
-	Text = Color3.fromRGB(236, 236, 240),
-	Good = Color3.fromRGB(104, 201, 128),
+	Panel = Color3.fromRGB(239, 238, 244),
+	Tile = Color3.fromRGB(224, 224, 226),
+	Footer = Color3.fromRGB(214, 214, 217),
+	Accent = Color3.fromRGB(255, 122, 51),
+	Text = Color3.fromRGB(38, 38, 42),
+	Heading = Color3.fromRGB(140, 140, 148),
+	Light = Color3.new(1, 1, 1), -- Text on the colors
+	Good = Color3.fromRGB(10, 184, 88),
 	Bad = Color3.fromRGB(224, 92, 92),
 }
 
 UI.Font = Font.fromEnum(Enum.Font.GothamMedium)
 
-function UI.Corner(scope: Scope, radius: number): Instance
-	return scope:New("UICorner")({ CornerRadius = UDim.new(0, radius) })
+-- The name of the open menu. They share a place on the screen, so there's only one.
+UI.Menu = Fusion.scoped(Fusion):Value(nil :: string?)
+
+function UI.CloseMenu(name: string): ()
+	if Fusion.peek(UI.Menu :: any) == name then
+		UI.Menu:set(nil)
+	end
 end
 
 -- Creates an instance from defaults that `props` can override.
@@ -36,6 +61,11 @@ local function new(scope: Scope, class: string, defaults: Props, props: Props): 
 		defaults[key] = value
 	end
 	return (scope :: any):New(class)(defaults)
+end
+
+-- "RoofSlope" as "Roof Slope"
+local function getTitle(name: string): string
+	return (name:gsub("(%l)(%u)", "%1 %2"))
 end
 
 function UI.Screen(scope: Scope, name: string, children: any): ScreenGui
@@ -47,39 +77,25 @@ function UI.Screen(scope: Scope, name: string, children: any): ScreenGui
 	}) :: ScreenGui
 end
 
--- A rounded box that fits what's in it. Add a layout to `children`.
-function UI.Panel(scope: Scope, props: Props, children: any): Frame
-	return new(scope, "Frame", {
-		AutomaticSize = Enum.AutomaticSize.XY,
-		BackgroundColor3 = UI.Colors.Panel,
-		BackgroundTransparency = 0.1,
-		[Children] = {
-			UI.Corner(scope, 10),
-			scope:New("UIPadding")({
-				PaddingTop = UDim.new(0, 8),
-				PaddingBottom = UDim.new(0, 8),
-				PaddingLeft = UDim.new(0, 8),
-				PaddingRight = UDim.new(0, 8),
-			}),
-			children,
-		},
-	}, props)
+function UI.Corner(scope: Scope): Instance
+	return scope:New("UICorner")({ CornerRadius = UDim.new(0, 4) })
 end
 
--- `selected` can be state, and `children` goes on top of the button.
-function UI.Button(scope: Scope, props: Props, onClick: () -> (), selected: any?, children: any?): TextButton
-	return new(scope, "TextButton", {
-		Size = UDim2.fromOffset(56, 56),
-		BackgroundColor3 = scope:Computed(function(use)
-			return if use(selected) then UI.Colors.Selected else UI.Colors.Button
-		end),
-		Text = "",
-		TextColor3 = UI.Colors.Text,
-		TextSize = 16,
-		FontFace = UI.Font,
-		[OnEvent("Activated") :: any] = onClick,
-		[Children] = { UI.Corner(scope, 8), children },
-	}, props)
+function UI.List(scope: Scope, direction: Enum.FillDirection, gap: number): Instance
+	return scope:New("UIListLayout")({
+		FillDirection = direction,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, gap),
+	})
+end
+
+function UI.Padding(scope: Scope, x: number, y: number): Instance
+	return scope:New("UIPadding")({
+		PaddingTop = UDim.new(0, y),
+		PaddingBottom = UDim.new(0, y),
+		PaddingLeft = UDim.new(0, x),
+		PaddingRight = UDim.new(0, x),
+	})
 end
 
 function UI.Label(scope: Scope, props: Props): TextLabel
@@ -92,15 +108,305 @@ function UI.Label(scope: Scope, props: Props): TextLabel
 	}, props)
 end
 
--- A picture of an item or ship part, filling its parent.
-function UI.Icon(scope: Scope, name: string): ViewportFrame
+-- A number on a colored box, for the corner of a tile.
+function UI.Tag(scope: Scope, props: Props): TextLabel
+	return new(scope, "TextLabel", {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 4, 1, -4),
+		ZIndex = 2,
+		AutomaticSize = Enum.AutomaticSize.XY,
+		BackgroundColor3 = UI.Colors.Good,
+		TextColor3 = UI.Colors.Light,
+		TextSize = 14,
+		FontFace = UI.Font,
+		[Children] = { UI.Corner(scope), UI.Padding(scope, 7, 2) },
+	}, props)
+end
+
+-- `selected` can be state, and `children` goes on top of the button.
+function UI.Button(scope: Scope, props: Props, onClick: () -> (), selected: any?, children: any?): TextButton
+	return new(scope, "TextButton", {
+		Size = UDim2.fromOffset(56, 56),
+		BackgroundColor3 = scope:Computed(function(use: Use)
+			return if use(selected) then UI.Colors.Accent else UI.Colors.Tile
+		end),
+		Text = "",
+		TextColor3 = scope:Computed(function(use: Use)
+			return if use(selected) then UI.Colors.Light else UI.Colors.Text
+		end),
+		TextSize = 16,
+		FontFace = UI.Font,
+		[OnEvent("Activated") :: any] = onClick,
+		[Children] = { UI.Corner(scope), children },
+	}, props)
+end
+
+-- A strip of buttons.
+function UI.Bar(scope: Scope, props: Props, direction: Enum.FillDirection, children: any): Frame
+	return new(scope, "Frame", {
+		AutomaticSize = Enum.AutomaticSize.XY,
+		BackgroundColor3 = UI.Colors.Panel,
+		Active = true, -- So clicks between the buttons don't reach the world
+		[Children] = { UI.Corner(scope), UI.Padding(scope, 4, 4), UI.List(scope, direction, 4), children },
+	}, props)
+end
+
+-- A picture of a model, or an item or ship part's name, filling its parent. Sways if
+-- `isTurning`, so flat parts never face away.
+function UI.Icon(scope: Scope, picture: string | Model, isTurning: boolean?): ViewportFrame
 	local icon = scope:New("ViewportFrame")({
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		Ambient = Color3.fromRGB(170, 170, 170),
 	}) :: ViewportFrame
-	Util.setupViewportWith(icon, PartModels.Create(name), Vector3.new(0.4, 0.6, 0))
+	local model = if typeof(picture) == "string" then PartModels.Create(picture) else picture
+	Util.setupViewportWith(icon, model, Vector3.new(0.4, 0.6, 0))
+
+	-- From far away, so parts keep their shape
+	local bounds, size = model:GetBoundingBox()
+	local camera = icon.CurrentCamera :: Camera
+	camera.FieldOfView = 15
+	camera.CFrame = CFrame.lookAt(bounds.Position + Vector3.new(0, 0.1, 1) * size.Magnitude * 3.9, bounds.Position)
+
+	if isTurning then
+		local start = model:GetPivot()
+		local turning = RunService.PreRender:Connect(function()
+			model:PivotTo(start * CFrame.Angles(0, math.sin(os.clock()) * 0.35, 0))
+		end)
+		table.insert(scope, turning)
+	end
 	return icon
+end
+
+-- A picture with its name below. `name` can be state, and the tile's gone while it's nil.
+function UI.Tile(scope: Scope, props: Props, name: any, onClick: () -> (), children: any?): Frame
+	props.Size = UDim2.fromOffset(TILE_SIZE, TILE_SIZE)
+	return scope:New("Frame")({
+		Name = props.Name,
+		LayoutOrder = props.LayoutOrder,
+		BackgroundTransparency = 1,
+		Visible = scope:Computed(function(use: Use)
+			return use(name) ~= nil
+		end),
+		[Children] = {
+			UI.Button(
+				scope,
+				props,
+				onClick,
+				nil,
+				{
+					scope:Computed(function(use: Use, scope: Scope): any
+						local item = use(name)
+						return item and UI.Icon(scope, item, true)
+					end),
+					children,
+				} :: any
+			),
+			UI.Label(scope, {
+				AutomaticSize = Enum.AutomaticSize.None,
+				Position = UDim2.fromOffset(0, TILE_SIZE + 3),
+				Size = UDim2.new(1, 0, 0, 26),
+				TextSize = 12,
+				TextWrapped = true,
+				TextYAlignment = Enum.TextYAlignment.Top,
+				Text = scope:Computed(function(use: Use)
+					return getTitle(use(name) or "")
+				end),
+			}),
+		},
+	}) :: Frame
+end
+
+-- An orange outline for a tile, while `isShown`.
+function UI.Outline(scope: Scope, isShown: any): Instance
+	return scope:New("UIStroke")({
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Color = UI.Colors.Accent,
+		Thickness = 2,
+		Enabled = isShown,
+	})
+end
+
+-- Tiles under a heading. `title` can be state.
+function UI.Section(scope: Scope, props: Props, title: any, tiles: any): Frame
+	return new(scope, "Frame", {
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		[Children] = {
+			UI.Label(scope, { TextColor3 = UI.Colors.Heading, TextSize = 13, Text = title }),
+			scope:New("Frame")({
+				Position = UDim2.fromOffset(0, 20),
+				Size = UDim2.fromScale(1, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				BackgroundTransparency = 1,
+				[Children] = {
+					scope:New("UIGridLayout")({
+						CellSize = UDim2.fromOffset(TILE_SIZE, TILE_SIZE + 32),
+						CellPadding = UDim2.fromOffset(UI.Gap, UI.Gap),
+						SortOrder = Enum.SortOrder.LayoutOrder,
+					}),
+					tiles,
+				},
+			}),
+		},
+	}, props)
+end
+
+function UI.Scroll(scope: Scope, props: Props, sections: any): ScrollingFrame
+	return new(scope, "ScrollingFrame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ScrollBarThickness = 4,
+		ScrollBarImageColor3 = UI.Colors.Heading,
+		[Children] = {
+			UI.Padding(scope, 14, 12),
+			UI.List(scope, Enum.FillDirection.Vertical, 8),
+			sections,
+		},
+	}, props)
+end
+
+-- `picture` is the item or part to draw on it, in one color. `isOpen` can be state.
+function UI.Tab(scope: Scope, name: string, picture: string, isOpen: any, onClick: (() -> ())?): TextButton
+	local color = scope:Computed(function(use: Use)
+		return if use(isOpen) then UI.Colors.Light else UI.Colors.Accent
+	end)
+
+	local icon = UI.Icon(scope, picture)
+	scope:Hydrate(icon)({
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 2),
+		Size = UDim2.fromOffset(38, 38),
+		ImageColor3 = color,
+	})
+	for _, block in (icon:FindFirstChildOfClass("Model") :: Model):GetChildren() :: { any } do
+		block.Color = Color3.new(1, 1, 1)
+		block.Material = Enum.Material.SmoothPlastic
+	end
+
+	return UI.Button(
+		scope,
+		{
+			Size = UDim2.new(0, 76, 1, 0),
+			BackgroundTransparency = scope:Computed(function(use: Use)
+				return if use(isOpen) then 0 else 1
+			end),
+		},
+		onClick or function() end,
+		isOpen,
+		{
+			icon,
+			UI.Label(scope, {
+				AnchorPoint = Vector2.new(0.5, 1),
+				Position = UDim2.new(0.5, 0, 1, -6),
+				TextColor3 = color,
+				TextSize = 12,
+				Text = name,
+			}),
+		}
+	)
+end
+
+-- What a footer shows about an item or part: its picture, name and `getStats`. `name` is state.
+function UI.Details(scope: Scope, name: any, getStats: (scope: Scope, name: string) -> any): any
+	return scope:Computed(function(use: Use, scope: Scope): any
+		local item = use(name)
+		return item
+			and {
+				scope:New("Frame")({
+					Size = UDim2.fromOffset(60, 60),
+					BackgroundColor3 = UI.Colors.Tile,
+					[Children] = { UI.Corner(scope), UI.Icon(scope, item, true) },
+				}),
+				UI.Label(scope, {
+					Position = UDim2.fromOffset(70, 8),
+					TextColor3 = UI.Colors.Accent,
+					TextSize = 18,
+					Text = getTitle(item),
+				}),
+				scope:New("Frame")({
+					Position = UDim2.fromOffset(68, 32),
+					BackgroundTransparency = 1,
+					[Children] = { UI.List(scope, Enum.FillDirection.Horizontal, 12), getStats(scope, item) } :: any,
+				}),
+			}
+	end)
+end
+
+local shown: { [Instance]: boolean? } = {}
+
+-- `isShown` is state.
+function UI.Window(scope: Scope, isShown: any, tabs: any, body: any, footer: any): Frame
+	local window = scope:New("Frame")({
+		Size = UDim2.fromScale(0.5, 1),
+		BackgroundColor3 = UI.Colors.Panel,
+		Active = true,
+		Visible = isShown,
+		[Children] = {
+			UI.Corner(scope),
+			scope:New("UISizeConstraint")({ MinSize = Vector2.new(210, 0), MaxSize = WINDOW_SIZE }),
+			scope:New("Frame")({
+				Size = UDim2.new(1, 0, 0, TAB_HEIGHT),
+				BackgroundTransparency = 1,
+				[Children] = { UI.List(scope, Enum.FillDirection.Horizontal, 0), tabs },
+			}),
+			scope:New("Frame")({
+				Position = UDim2.fromOffset(0, TAB_HEIGHT),
+				Size = UDim2.new(1, 0, 1, -TAB_HEIGHT - FOOTER_HEIGHT),
+				BackgroundTransparency = 1,
+				[Children] = body,
+			}),
+			scope:New("Frame")({
+				AnchorPoint = Vector2.new(0, 1),
+				Position = UDim2.fromScale(0, 1),
+				Size = UDim2.new(1, 0, 0, FOOTER_HEIGHT),
+				BackgroundColor3 = UI.Colors.Footer,
+				[Children] = { UI.Corner(scope), UI.Padding(scope, 8, 8), footer },
+			}),
+		},
+	}) :: Frame
+
+	-- Roblox's chat is in the same corner, and would take the clicks
+	scope:Observer(isShown):onChange(function()
+		shown[window] = Fusion.peek(isShown) or nil
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, next(shown) == nil)
+	end)
+	return window
+end
+
+-- A small button for a bar beside a window.
+function UI.Tool(scope: Scope, props: Props, onClick: () -> (), selected: any?, children: any?): TextButton
+	props.Size = UDim2.fromOffset(UI.ToolSize, UI.ToolSize)
+	return UI.Button(scope, props, onClick, selected, children)
+end
+
+-- Lines up a window and what's beside it at the left of the screen, above the hotbar.
+function UI.Dock(scope: Scope, isShown: any, children: any): Frame
+	return scope:New("Frame")({
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Visible = isShown,
+		[Children] = {
+			scope:New("UIPadding")({
+				PaddingTop = UDim.new(0, MARGIN),
+				PaddingBottom = UDim.new(0, MARGIN + UI.HotbarHeight + UI.Gap),
+				PaddingLeft = UDim.new(0, MARGIN),
+				PaddingRight = UDim.new(0, MARGIN),
+			}),
+			scope:New("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				Padding = UDim.new(0, UI.Gap),
+			}),
+			children,
+		},
+	}) :: Frame
 end
 
 return UI

@@ -18,11 +18,11 @@ local ShipService = require(script.Parent:WaitForChild("ShipService"))
 
 local BuildService = {}
 
--- Returns the captain of the ship the player is on and its data, unless it can't change right now.
+-- Returns the captain of the ship the player is on and its data.
 local function getShip(player: Player): (Player?, Grid.Ship?)
 	local captainId = Ships.GetAboard(player)
 	local captain = captainId and Players:GetPlayerByUserId(captainId)
-	if not captain or (ShipService:Get(captain.UserId) :: Model):GetAttribute("Phase") == "Docking" then
+	if not captain then
 		return nil, nil
 	end
 	return captain, PlayerDataService:Get(captain, "Ship")

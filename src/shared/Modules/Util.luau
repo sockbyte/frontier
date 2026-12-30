@@ -227,10 +227,23 @@ end
 function Util.attach(to: BasePart, model: PVInstance, cframe: CFrame): ()
 	model:PivotTo(cframe)
 	for _, block in if model:IsA("BasePart") then { model } else model:GetChildren() :: any do
-		Util.weld(block, to) -- Kept in the block, so it goes when the block does
 		block.Massless = true
-		block.Anchored = false
+		block.Anchored = false -- Before the weld, or it would stop a ship that's sailing
+		Util.weld(block, to) -- Kept in the block, so it goes when the block does
 	end
+end
+
+-- A key press that does the same whichever of these keys it is. Destroy the context to end it.
+function Util.createAction(context: InputContext, name: string, keys: { Enum.KeyCode }): InputAction
+	local action = Instance.new("InputAction")
+	action.Name = name
+	for _, key in keys do
+		local binding = Instance.new("InputBinding")
+		binding.KeyCode = key
+		binding.Parent = action
+	end
+	action.Parent = context
+	return action
 end
 
 -- An interaction with no text, just the button to press.

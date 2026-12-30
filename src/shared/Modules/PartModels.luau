@@ -22,6 +22,8 @@ local BARK: Look = { Color = Color3.fromRGB(94, 74, 64), Material = Enum.Materia
 local IRON: Look = { Color = Color3.fromRGB(116, 112, 116), Material = Enum.Material.SmoothPlastic }
 local STEEL: Look = { Color = Color3.fromRGB(84, 87, 92), Material = Enum.Material.SmoothPlastic }
 local GLASS: Look = { Color = Color3.fromRGB(225, 240, 246), Material = Enum.Material.Glass, Transparency = 0.5 }
+local CLOTH: Look = { Color = Color3.fromRGB(196, 58, 58), Material = Enum.Material.Fabric }
+local LEATHER: Look = { Color = Color3.fromRGB(122, 72, 48), Material = Enum.Material.Leather }
 local LOOT: Look = { Color = Color3.fromRGB(214, 170, 72), Material = Enum.Material.Plastic }
 
 local PartModels = {}
@@ -134,6 +136,19 @@ local builders: { [string]: (Model) -> () } = {
 
 	LargeSteelBeam = function(model)
 		addBeam(model, CELL * 4, 2)
+	end,
+
+	-- Only pictures, for the menus
+	Hammer = function(model)
+		add(model, PANEL, Vector3.new(0.7, 4, 0.7), 0, 0)
+		add(model, STEEL, Vector3.new(3, 1.3, 1.3), 0, 3.4)
+	end,
+
+	Backpack = function(model)
+		add(model, CLOTH, Vector3.new(3, 3.6, 1.6), 0, 0)
+		add(model, LEATHER, Vector3.new(3.2, 1, 1.9), 0, 2.7)
+		add(model, LEATHER, Vector3.new(2, 1.3, 2.3), 0, 0.4)
+		add(model, LEATHER, Vector3.new(1, 0.5, 0.4), 0, 3.7)
 	end,
 
 	Log = function(model)

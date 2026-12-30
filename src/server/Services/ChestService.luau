@@ -25,7 +25,7 @@ local function getChest(player: Player, key: string): (Grid.Part?, Player?)
 	local captainId = Ships.GetCaptainId(player)
 	local captain = Players:GetPlayerByUserId(captainId)
 	local ship, character = ShipService:Get(captainId), player.Character
-	if not captain or not ship or not character or ship:GetAttribute("Phase") == "Docking" then
+	if not captain or not ship or not character then
 		return nil, nil
 	end
 

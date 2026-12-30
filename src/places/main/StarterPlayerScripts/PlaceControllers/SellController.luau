@@ -1,5 +1,5 @@
 --!strict
--- The panel for selling loot, open while standing at a market.
+-- The menu for selling loot, open while standing at a market.
 
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
@@ -16,20 +16,19 @@ local Ships = require(Modules:WaitForChild("Ships"))
 local UI = require(Modules:WaitForChild("UI"))
 local MarketNetworking = require(ReplicatedStorage:WaitForChild("Network"):WaitForChild("MarketNetworking"))
 
-local TILE = 64
-local GAP = 6
-local COLUMNS = 4
-local ROWS = 3
-local WIDTH = COLUMNS * (TILE + GAP)
+local MENU = "Market"
 
 type Entry = { N: string, Q: number }
+type Use = (any) -> any -- Fusion's own type trips up the checker
 type Entries = { [string]: Entry } -- By Loot.GetKey
 
 local SellController = {}
 
 local player = Players.LocalPlayer
 local scope = Fusion.scoped(Fusion)
-local isOpen = scope:Value(false)
+local isOpen = scope:Computed(function(use: Use)
+	return use(UI.Menu) == MENU
+end)
 local lunari = scope:Value(0)
 local total = scope:Value(0)
 local entries = scope:Value({} :: Entries)
@@ -74,77 +73,75 @@ local function sell(key: string?): ()
 end
 
 local function createTile(tileScope: typeof(scope), key: string, entry: Entry): Instance
-	local function onClick()
+	local value = ItemDefs[entry.N].Value * entry.Q
+	return UI.Tile(tileScope, { Name = key, LayoutOrder = -value }, entry.N, function()
 		sell(key)
-	end
-	return UI.Button(tileScope, { Name = key }, onClick, false, {
-		UI.Icon(tileScope, entry.N),
-		UI.Label(tileScope, { Position = UDim2.fromOffset(5, 3), Text = entry.Q, TextSize = 13 }),
-		UI.Label(tileScope, {
-			AnchorPoint = Vector2.one,
-			Position = UDim2.new(1, -5, 1, -3),
-			Text = ItemDefs[entry.N].Value * entry.Q,
-			TextColor3 = UI.Colors.Good,
-			TextSize = 13,
+	end, {
+		UI.Tag(tileScope, { Text = value }),
+		UI.Tag(tileScope, {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -4, 0, 4),
+			BackgroundColor3 = UI.Colors.Text,
+			Text = entry.Q,
 		}),
 	})
 end
 
 function SellController:Start(): ()
-	local list = scope:New("ScrollingFrame")({
-		LayoutOrder = 2,
-		Size = UDim2.fromOffset(WIDTH, ROWS * (TILE + GAP)),
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		CanvasSize = UDim2.fromOffset(0, 0),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		ScrollBarThickness = 4,
-		[Fusion.Children] = {
-			scope:New("UIGridLayout")({
-				CellSize = UDim2.fromOffset(TILE, TILE),
-				CellPadding = UDim2.fromOffset(GAP, GAP),
-				SortOrder = Enum.SortOrder.Name,
-			}),
-			scope:ForPairs(entries, function(_, tileScope, key, entry)
-				return key, createTile(tileScope, key, entry)
-			end),
-		},
-	})
-
-	UI.Screen(scope, "Market", {
-		UI.Panel(scope, {
+	local tiles = scope:ForPairs(entries, function(_, tileScope, key, entry)
+		return key, createTile(tileScope, key, entry)
+	end)
+	local footer = {
+		UI.Label(scope, {
 			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, 12, 0.5, 0),
-			Visible = isOpen,
-		}, {
-			scope:New("UIListLayout")({ Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
-			UI.Label(scope, { LayoutOrder = 1, Text = lunari }),
-			list,
-			UI.Button(scope, {
-				LayoutOrder = 3,
-				Size = UDim2.fromOffset(WIDTH, 40),
-				Text = total,
-				TextColor3 = UI.Colors.Good,
-			}, function()
-				sell()
+			Position = UDim2.new(0, 8, 0.5, 0),
+			TextSize = 20,
+			Text = scope:Computed(function(use: Use)
+				return `🌙 {use(lunari)}`
 			end),
 		}),
+		UI.Button(
+			scope,
+			{
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.fromScale(1, 0.5),
+				Size = UDim2.fromOffset(140, 44),
+				Text = scope:Computed(function(use: Use)
+					return `Sell {use(total)}`
+				end),
+			},
+			function()
+				sell()
+			end,
+			scope:Computed(function(use: Use)
+				return use(total) > 0
+			end)
+		),
+	}
+	local body = UI.Scroll(scope, {}, UI.Section(scope, {}, "LOOT", tiles))
+	UI.Screen(scope, MENU, {
+		UI.Dock(scope, isOpen, UI.Window(scope, isOpen, UI.Tab(scope, MENU, "Treasure", true), body, footer)),
 	})
 
 	local data = (Replion.Client :: any):WaitReplion("PlayerData")
-	data:OnDataChange(function()
-		refresh(data)
-	end)
+	local function update()
+		if Fusion.peek(isOpen :: any) then
+			refresh(data)
+		else
+			entries:set({}) -- So hidden icons don't turn
+		end
+	end
+	data:OnDataChange(update)
+	scope:Observer(isOpen):onChange(update)
 
 	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt)
 		if prompt.Parent and prompt.Parent:HasTag("Market") then
-			refresh(data)
-			isOpen:set(not Fusion.peek(isOpen :: any))
+			UI.Menu:set(if Fusion.peek(isOpen :: any) then nil else MENU)
 		end
 	end)
 	ProximityPromptService.PromptHidden:Connect(function(prompt: ProximityPrompt)
 		if prompt.Parent and prompt.Parent:HasTag("Market") then
-			isOpen:set(false)
+			UI.CloseMenu(MENU)
 		end
 	end)
 end
