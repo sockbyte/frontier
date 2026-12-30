@@ -52,6 +52,7 @@ Net.UDim2 = t.UDim2
 Net.UDim = t.UDim
 Net.Any = t.any
 Net.Optional = t.optional
+Net.Array = t.array
 Net.Union = t.union
 
 -- ════════════════════════════════════════════════════════════════

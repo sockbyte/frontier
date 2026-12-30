@@ -12,6 +12,8 @@ local Signal = require(game:GetService("ReplicatedStorage"):WaitForChild("Packag
 
 local ProfileStore = require(game.ServerStorage.Packages.ProfileStore)
 
+local SAVE_RETRY_TIME = 10
+
 local PlayerDataService = {}
 
 --[[
@@ -43,12 +45,34 @@ Player joins (onPlayerAdded())
 
 ]]
 
+export type Contents = {
+	Lunari: number?,
+	Items: { Grid.Stack }?,
+	Chest: string?, -- The key of the ship's chest they go in, or nil for the backpack
+}
+
+export type Letter = {
+	Id: number,
+	From: string, -- The sender's UserId and slot
+	To: number, -- UserId
+	Slot: number,
+	Contents: Contents,
+}
+
+-- See MailService
+export type Mail = {
+	Sent: number, -- The last letter's Id
+	Outbox: { Letter }, -- Not known to have been sent yet
+	Received: { [string]: number }, -- Sender -> the last Id from them
+}
+
 export type SlotData = {
 	Race: string,
 	Lunari: number,
 	Inventory: { Grid.Stack },
 	Ship: Grid.Ship,
 	Voyage: VoyageDefs.Voyage, -- Only used while this player is the captain
+	Mail: Mail,
 }
 
 type Slot = {
@@ -61,6 +85,7 @@ type Slot = {
 type Profile_Template = {
 	CurrentlySelectedSlot: number,
 	Slots: { Slot },
+	Saves: number, -- Times PlayerDataService:Save was called
 }
 
 local SLOT_DATA_TEMPLATE: SlotData = {
@@ -72,11 +97,13 @@ local SLOT_DATA_TEMPLATE: SlotData = {
 	},
 	Ship = { Class = "Sloop", Materials = {}, Builders = {}, Parts = {} },
 	Voyage = VoyageDefs.Docked,
+	Mail = { Sent = 0, Outbox = {}, Received = {} },
 }
 
 local PROFILE_TEMPLATE: Profile_Template = {
 	CurrentlySelectedSlot = 0, -- 0 is a rogue value, otherwise it would be Slots[CurrentlySelectedSlot]
 	Slots = {},
+	Saves = 0,
 }
 
 -- ProfileStore's types only accept JSON-shaped tables, which our record types
@@ -267,17 +294,6 @@ local function arrayRemoveSlot<K>(player: Player, key: K & keyof<SlotData>, pos:
 	end
 end
 
--- Pays into any slot of a player who's here, not only the one they're playing.
-local function addLunari(player: Player, slotNumber: number, amount: number): ()
-	local profileData = Profiles[player].Data :: Profile_Template
-	local slotData = profileData.Slots[slotNumber].SlotData
-	if profileData.CurrentlySelectedSlot == slotNumber then
-		PlayerDataService:Set(player, "Lunari", slotData.Lunari + amount)
-	else
-		slotData.Lunari += amount
-	end
-end
-
 -- REPLICATION
 
 local function createReplion(player: Player, data: SlotData): ()
@@ -339,12 +355,6 @@ local function onPlayerAdded(player: Player)
 			if #profileData.Slots == 0 then
 				table.insert(profileData.Slots, createSlot())
 			end
-
-			-- Payments from other servers, including any from while they were away
-			profile:MessageHandler(function(message: any, processed: () -> ())
-				addLunari(player, message.Slot, message.Lunari)
-				processed()
-			end)
 
 			PlayerDataService.ProfileLoaded:Fire(player, profile)
 
@@ -485,14 +495,44 @@ function PlayerDataService:Set<K>(player: Player, key: K & keyof<SlotData>, valu
 	updateSlotData(player, key, value)
 end
 
--- Pays Lunari into one of a player's slots, wherever they are. Yields if they aren't in this server.
-function PlayerDataService:Pay(userId: number, slotNumber: number, amount: number): ()
-	local player = Players:GetPlayerByUserId(userId)
-	if player and Profiles[player] then
-		addLunari(player, slotNumber, amount)
-	elseif not PlayerStore:MessageAsync(`{userId}`, { Slot = slotNumber, Lunari = amount }) then
-		warn(`Couldn't pay {amount} Lunari to {userId}, as the server is closing`)
+-- Saves a player's data as it is now, yielding until it has. Returns false if it couldn't.
+function PlayerDataService:Save(player: Player): boolean
+	local profile = Profiles[player]
+	if not profile then
+		return false
 	end
+
+	profile.Data.Saves += 1
+	local saves = profile.Data.Saves
+	profile:Save()
+
+	local waited = 0
+	while ((profile.LastSavedData :: any).Saves or 0) < saves do -- Older data doesn't have it
+		waited += task.wait()
+		if waited > SAVE_RETRY_TIME then
+			if not profile:IsActive() then
+				return false
+			end
+			waited = 0
+			profile:Save()
+		end
+	end
+	return true
+end
+
+-- Sends a message to a player's profile, wherever they are. Yields, and returns false if it couldn't.
+function PlayerDataService:SendMessage(userId: number, message: any): boolean
+	return PlayerStore:MessageAsync(`{userId}`, message)
+end
+
+-- Runs for every message to a player, including any from while they were away. They come
+-- again next session if it returns false.
+function PlayerDataService:OnMessage(player: Player, callback: (message: any) -> boolean): ()
+	Profiles[player]:MessageHandler(function(message: any, processed: () -> ())
+		if callback(message) then
+			processed()
+		end
+	end)
 end
 
 function PlayerDataService:ArrayInsert<K>(

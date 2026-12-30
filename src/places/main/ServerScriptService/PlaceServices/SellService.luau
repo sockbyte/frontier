@@ -14,6 +14,7 @@ local VoyageDefs = require(Modules:WaitForChild("VoyageDefs"))
 local MarketNetworking = require(ReplicatedStorage:WaitForChild("Network"):WaitForChild("MarketNetworking"))
 local Services = ServerScriptService:WaitForChild("Services")
 local InventoryService = require(Services:WaitForChild("InventoryService"))
+local MailService = require(Services:WaitForChild("MailService"))
 local PlayerDataService = require(Services:WaitForChild("PlayerDataService"))
 local ShipService = require(Services:WaitForChild("ShipService"))
 
@@ -33,28 +34,27 @@ local function isAtMarket(player: Player): boolean
 	return false
 end
 
--- Pays the crew equal shares, and the seller what's left. Paying anyone in another
--- server yields, so each has their own thread.
+-- Shares the money equally between the crew. What doesn't divide goes to the seller, or
+-- to someone in the crew if the seller isn't.
 local function split(seller: Player, crew: VoyageDefs.Crew?, value: number): ()
-	local rest = value
-	if crew then
-		local size = 0
-		for _ in crew do
-			size += 1
-		end
+	local sellerId = tostring(seller.UserId)
+	local members = crew or { [sellerId] = PlayerDataService:GetSlotNumber(seller) }
+	local size = 0
+	for _ in members do
+		size += 1
+	end
 
-		local share = value // size
+	local luckiest = if members[sellerId] then sellerId else next(members)
+	for userId, slot in members do
+		local share = value // size + (if userId == luckiest then value % size else 0)
 		if share > 0 then
-			for userId, slot in crew do
-				rest -= share
-				task.spawn(PlayerDataService.Pay, PlayerDataService, tonumber(userId) :: number, slot, share)
-			end
+			MailService:Send(seller, tonumber(userId) :: number, slot, { Lunari = share })
 		end
 	end
-	PlayerDataService:Pay(seller.UserId, PlayerDataService:GetSlotNumber(seller), rest)
 end
 
--- Sells the items with this key (see Loot.GetKey), or everything without one.
+-- Sells the items with this key (see Loot.GetKey). Without one, sells everything that
+-- isn't placed on the ship.
 function SellService:Sell(player: Player, key: string?): (boolean, string?)
 	if PlayerDataService:GetSlotNumber(player) == 0 then
 		return false, "Data not loaded"

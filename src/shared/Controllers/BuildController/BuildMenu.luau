@@ -21,7 +21,7 @@ export type State = {
 	IsBuilding: Fusion.Value<boolean>,
 	Selected: Fusion.Value<string?>, -- A name from PartDefs, or BuildMenu.Remove
 	Floor: Fusion.Value<number>,
-	Crew: Fusion.Value<{ Player }>, -- Whose permission the player can change
+	Crew: Fusion.Value<{ number }>, -- UserIds whose permission the player can change
 }
 
 type Actions = {
@@ -123,22 +123,22 @@ local function permissions(scope: Scope, state: State, actions: Actions): Frame
 		end),
 	}, {
 		row(scope),
-		scope:ForValues(state.Crew, function(_, crewScope: Scope, member: Player)
+		scope:ForValues(state.Crew, function(_, crewScope: Scope, userId: number)
 			local canBuild = crewScope:Computed(function(use: Use)
 				local ship = use(state.Ship)
-				return ship ~= nil and table.find(ship.Builders, member.UserId) ~= nil
+				return ship ~= nil and table.find(ship.Builders, userId) ~= nil
 			end)
 			return UI.Button(
 				crewScope,
 				{},
 				function()
-					actions.SetBuilder(member.UserId, not Fusion.peek(canBuild :: any))
+					actions.SetBuilder(userId, not Fusion.peek(canBuild :: any))
 				end,
 				canBuild,
 				crewScope:New("ImageLabel")({
 					Size = UDim2.fromScale(1, 1),
 					BackgroundTransparency = 1,
-					Image = `rbxthumb://type=AvatarHeadShot&id={member.UserId}&w=100&h=100`,
+					Image = `rbxthumb://type=AvatarHeadShot&id={userId}&w=100&h=100`,
 				})
 			)
 		end),

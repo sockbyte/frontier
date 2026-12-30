@@ -13,6 +13,11 @@ function Ships.Get(captainId: number): Model?
 	return ships and ships:FindFirstChild(tostring(captainId)) :: Model?
 end
 
+-- The captain of the player's crew, who's themselves unless they joined someone's voyage.
+function Ships.GetCaptainId(player: Player): number
+	return (player:GetAttribute("CaptainId") or player.UserId) :: number
+end
+
 -- Returns the UserId of the captain whose ship the player is standing on.
 function Ships.GetAboard(player: Player): number?
 	local ships, character = workspace:FindFirstChild("Ships"), player.Character

@@ -18,7 +18,7 @@ if game:GetService("RunService"):IsStudio() then
 	local InventoryService = require(game:GetService("ServerScriptService").Services.InventoryService)
 	local ShipService = require(game:GetService("ServerScriptService").Services.ShipService)
 
-	-- A two-floor cabin with stairs, 4 squares wide and 5 long
+	-- A two-floor cabin with stairs and a roof, 4 squares wide and 5 long
 	local function buildCabin(player: Player)
 		local function place(name: string, x: number, y: number, f: number, r: number)
 			if not ShipService:PlacePart(player, { N = name, X = x, Y = y, F = f, R = r }) then
@@ -49,6 +49,12 @@ if game:GetService("RunService"):IsStudio() then
 			place("Wall", 2, 8, f, 0)
 			place("Door", 3, 8, f, 0)
 			place("Wall", 5, 8, f, 0)
+		end
+		for y = 3, 7 do
+			place("RoofSlope", 2, y, 3, 1)
+			place("Roof", 3, y, 3, 0)
+			place("Roof", 4, y, 3, 0)
+			place("RoofSlope", 5, y, 3, 3)
 		end
 	end
 

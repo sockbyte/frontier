@@ -11,6 +11,7 @@ local PartDefs = require(script.Parent:WaitForChild("PartDefs"))
 local CELL = Grid.CellSize
 local WALL = Grid.FloorHeight
 local THICKNESS = 0.5
+local ROOF = 2
 
 local WOOD = Color3.fromRGB(163, 122, 78)
 local BARK = Color3.fromRGB(74, 62, 66)
@@ -55,6 +56,14 @@ local builders: { [string]: (Model) -> () } = {
 	Log = function(model)
 		add(model, Vector3.new(4.5, 1.2, 1.2), 0, 0).Color = BARK
 		add(model, Vector3.new(4.6, 0.8, 0.8), 0, 0.2)
+	end,
+
+	Roof = function(model)
+		add(model, Vector3.new(CELL, ROOF, CELL), 0, 0)
+	end,
+
+	RoofSlope = function(model)
+		add(model, Vector3.new(CELL, ROOF, CELL), 0, 0, "WedgePart")
 	end,
 
 	Stairs = function(model)

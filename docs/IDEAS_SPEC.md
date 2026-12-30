@@ -122,8 +122,9 @@ Inspired by Lithmere's open-water travel, with a seamless visual arrival at the 
   - Walls sit on the edges between squares *(to be playtested)*.
   - Ships can have several floors, set per hull. The starter hull supports 2.
   - Upper floor tiles need a wall below or a tile beside them. Nothing collapses when a wall is removed.
+  - Roofs, flat or sloped, go on top of walls, including the highest floor's.
   - Bigger hulls can eventually be bought, with more floors, more space and different stats.
-  - Only the captain can build, but a permission panel in the editor lets them give others access.
+  - Only the captain can build, but a permission panel in the editor lets them give others access and take it back, even from players who aren't there. Moving placed items counts as building.
   - EVE-style customization (rigs and such) is future content.
 - **Gathering & Carrying:**
   - **Minor** finds (flowers, ores) go in the backpack, and can be stored in crates/chests on the ship.
@@ -131,8 +132,10 @@ Inspired by Lithmere's open-water travel, with a seamless visual arrival at the 
   - Chopped trees drop square logs. A player can carry up to 3, and loading them on the ship adds to its building wood.
   - The player inventory isn't fully settled yet.
 - **Crews & Loot Split:**
-  - The crew is whoever is aboard when the captain launches.
-  - Loot on the ship is split between the crew of the voyage it was found on, even if it's sold later or some of them are offline. What's in your backpack is yours.
+  - The captain picks the crew from whoever is aboard when they launch.
+  - Loot on the ship is split between the crew of the voyage it was found on, even if it's sold later or some of them are offline. Nobody outside that crew gets a share. What you find and keep in your backpack is yours.
+  - Selling everything at once leaves out what's placed on the ship, as it may be decoration. Those are sold one kind at a time.
+  - Only a ship's own crew can open its chests.
   - The captain keeps the ship.
 - **Ship Upgrades *(TBA — planned)*:**
   - Currency from selling voyage hauls funds better gear, more efficient **Astral Drives** (extending voyage length and unlocking outer Security rings), and ship/utility upgrades.

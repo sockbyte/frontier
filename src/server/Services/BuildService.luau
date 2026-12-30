@@ -72,7 +72,8 @@ local function remove(player: Player, key: string): boolean
 end
 
 local function setBuilder(captain: Player, userId: number, canBuild: boolean): boolean
-	if userId == captain.UserId or not Players:GetPlayerByUserId(userId) or not ShipService:Get(captain.UserId) then
+	local isHere = Players:GetPlayerByUserId(userId) ~= nil
+	if userId == captain.UserId or (canBuild and not isHere) or not ShipService:Get(captain.UserId) then
 		return false
 	end
 	ShipService:SetBuilder(captain, userId, canBuild)

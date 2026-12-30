@@ -56,6 +56,11 @@ local function isFloor(part: Part?): boolean
 	return def ~= nil and def.IsFloor == true
 end
 
+local function isRoof(part: Part?): boolean
+	local def = part and PartDefs[part.N]
+	return def ~= nil and def.IsRoof == true
+end
+
 local function isEdge(part: Part?): boolean
 	return part ~= nil and (getSize(part.N) :: Vector2).Y == 0
 end
@@ -92,6 +97,8 @@ local function getClaims(part: Part): { string }
 		local def = PartDefs[part.N]
 		if def and def.IsStairs then
 			claim("Floor", part.F + 1, 0, 0, lastX, lastY)
+		elseif isRoof(part) then
+			claim("Floor", part.F, 0, 0, lastX, lastY)
 		end
 	end
 	return claims
@@ -109,16 +116,19 @@ local function getAllClaims(ship: Ship, except: Part?): Claims
 	return all
 end
 
--- Above the deck, tiles need a wall below or a tile beside them, walls need a tile
--- beside or a wall below them, and everything else needs tiles.
+-- Above the deck, tiles and roofs need a wall below or another one beside them, walls
+-- need a tile beside or a wall below them, and everything else needs tiles.
 local function isSupported(claims: Claims, part: Part): boolean
 	local f = part.F
 	if f == 1 then
-		return not isFloor(part)
+		return not isFloor(part) and not isRoof(part)
 	end
 
 	local function hasTile(x: number, y: number): boolean
 		return isFloor(claims[key("Floor", x, y, f)])
+	end
+	local function hasCover(x: number, y: number): boolean
+		return hasTile(x, y) or isRoof(claims[key("Floor", x, y, f)])
 	end
 	local function hasWallBelow(layer: Layer, x: number, y: number): boolean
 		return isEdge(claims[key(layer, x, y, f - 1)])
@@ -128,15 +138,15 @@ local function isSupported(claims: Claims, part: Part): boolean
 	for x = part.X, part.X + math.max(size.X, 1) - 1 do
 		for y = part.Y, part.Y + math.max(size.Y, 1) - 1 do
 			local supported
-			if isFloor(part) then
+			if isFloor(part) or isRoof(part) then
 				supported = hasWallBelow("EdgeX", x, y)
 					or hasWallBelow("EdgeX", x, y + 1)
 					or hasWallBelow("EdgeY", x, y)
 					or hasWallBelow("EdgeY", x + 1, y)
-					or hasTile(x - 1, y)
-					or hasTile(x + 1, y)
-					or hasTile(x, y - 1)
-					or hasTile(x, y + 1)
+					or hasCover(x - 1, y)
+					or hasCover(x + 1, y)
+					or hasCover(x, y - 1)
+					or hasCover(x, y + 1)
 			elseif size.Y == 0 then
 				supported = hasTile(x, y) or hasTile(x, y - 1) or hasWallBelow("EdgeX", x, y)
 			elseif size.X == 0 then
@@ -164,7 +174,7 @@ local function fits(ship: Ship, claims: Claims, part: Part): boolean
 		and part.F >= 1
 		and part.X + size.X - 1 <= def.Grid.X
 		and part.Y + size.Y - 1 <= def.Grid.Y
-		and topFloor <= def.Floors
+		and topFloor <= (if isRoof(part) then def.Floors + 1 else def.Floors)
 	if not inside or #ship.Parts >= def.MaxParts then
 		return false
 	end

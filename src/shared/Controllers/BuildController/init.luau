@@ -40,7 +40,7 @@ local state: BuildMenu.State = {
 	IsBuilding = scope:Value(false),
 	Selected = scope:Value(nil :: string?),
 	Floor = scope:Value(1),
-	Crew = scope:Value({} :: { Player }),
+	Crew = scope:Value({} :: { number }),
 }
 
 local captainId: number? = nil -- Whose ship they're on
@@ -111,9 +111,10 @@ local function rotate(): ()
 	rotation = (rotation + 1) % 4
 end
 
+-- Goes one past the highest floor, for its roof.
 local function nextFloor(): ()
 	if peek(state.IsBuilding) then
-		setFloor(peek(state.Floor) % ShipDefs[(peek(state.Ship) :: Grid.Ship).Class].Floors + 1)
+		setFloor(peek(state.Floor) % (ShipDefs[(peek(state.Ship) :: Grid.Ship).Class].Floors + 1) + 1)
 	end
 end
 
@@ -214,14 +215,16 @@ local function click(): ()
 	end
 end
 
--- Everyone else who's aboard or in the captain's crew. Only the captain can change who builds.
+-- Everyone else who's aboard, in the captain's crew or can already build. Only the captain can change who does.
 local function updateCrew(): ()
-	local crew = {}
-	if captainId == player.UserId then
+	local crew: { number } = {}
+	local ship = peek(state.Ship) :: Grid.Ship?
+	if captainId == player.UserId and ship then
+		crew = table.clone(ship.Builders)
 		for _, other in Players:GetPlayers() do
 			local isCrew = other:GetAttribute("CaptainId") == captainId or Ships.GetAboard(other) == captainId
-			if other ~= player and isCrew then
-				table.insert(crew, other)
+			if other ~= player and isCrew and not table.find(crew, other.UserId) then
+				table.insert(crew, other.UserId)
 			end
 		end
 	end

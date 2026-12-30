@@ -5,7 +5,7 @@ local Net = require(ReplicatedStorage.Packages.Net)
 
 local remotes = {
 	-- Requests (Client → Server), rejected with the reason if refused
-	Launch = Net:DefineRequest("Voyage/Launch", { Net.Integer :: any }),
+	Launch = Net:DefineRequest("Voyage/Launch", { Net.Integer, Net.Array(Net.Integer :: any) :: any } :: { any }), -- Ring, and the UserIds to bring
 	Jump = Net:DefineRequest("Voyage/Jump", { Net.Integer :: any }),
 	Return = Net:DefineRequest("Voyage/Return"),
 	Resume = Net:DefineRequest("Voyage/Resume"),

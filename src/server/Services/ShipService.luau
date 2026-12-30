@@ -14,6 +14,7 @@ local PartDefs = require(Modules:WaitForChild("PartDefs"))
 local PartModels = require(Modules:WaitForChild("PartModels"))
 local ShipDefs = require(Modules:WaitForChild("ShipDefs"))
 local Ships = require(Modules:WaitForChild("Ships"))
+local Stacks = require(Modules:WaitForChild("Stacks"))
 local Util = require(Modules:WaitForChild("Util"))
 local VoyageDefs = require(Modules:WaitForChild("VoyageDefs"))
 local CarryService = require(script.Parent:WaitForChild("CarryService"))
@@ -312,14 +313,30 @@ function ShipService:SetItems(captain: Player, key: string, items: { Grid.Stack 
 	save(captain, new)
 end
 
--- Moves everything that's sold, on the grid and in chests, into `sold` (see Loot.Matches).
+-- Puts everything in a chest, even if it's full. Returns false if there's no chest with this key.
+function ShipService:AddItems(captain: Player, key: string, stacks: { Grid.Stack }): boolean
+	local part = Grid.FindPart(PlayerDataService:Get(captain, "Ship") :: Grid.Ship, key)
+	if not part or not PartDefs[part.N] or not PartDefs[part.N].Slots then
+		return false
+	end
+
+	local items = Util.deepcopy(part.Items or {})
+	for _, stack in stacks do
+		Stacks.Add(items, stack, math.huge)
+	end
+	ShipService:SetItems(captain, key, items)
+	return true
+end
+
+-- Moves what's sold from the chests into `sold` (see Loot.Matches). Items placed on the
+-- grid have to be sold by key, as they may be there as decoration.
 function ShipService:TakeLoot(captain: Player, sold: { Grid.Stack }, key: string?): ()
 	local new = Util.deepcopy(PlayerDataService:Get(captain, "Ship") :: Grid.Ship)
 	local ship = ShipService:Get(captain.UserId)
 	local before = #sold
 	for i = #new.Parts, 1, -1 do
 		local part = new.Parts[i]
-		if Loot.Matches(part.N, part.Crew, key) then
+		if key and Loot.Matches(part.N, part.Crew, key) then
 			table.insert(sold, { N = part.N, Q = 1, Crew = part.Crew })
 			table.remove(new.Parts, i)
 			local model = ship and ship:FindFirstChild(Grid.GetKey(part))

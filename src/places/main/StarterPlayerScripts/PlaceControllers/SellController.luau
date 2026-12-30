@@ -36,10 +36,11 @@ local entries = scope:Value({} :: Entries)
 
 local function refresh(data: any): ()
 	local stacks: { Grid.Stack } = table.clone(data:Get("Inventory") :: { Grid.Stack })
+	local placed: { Grid.Stack } = {} -- Not part of selling everything
 	local ship = Ships.Get(player.UserId)
 	if ship and ship:GetAttribute("Phase") == "Docked" then
 		for _, part in data:Get("Ship").Parts :: { Grid.Part } do
-			table.insert(stacks, { N = part.N, Q = 1, Crew = part.Crew })
+			table.insert(placed, { N = part.N, Q = 1, Crew = part.Crew })
 			for _, stack in part.Items or {} :: { Grid.Stack } do
 				table.insert(stacks, stack)
 			end
@@ -48,13 +49,20 @@ local function refresh(data: any): ()
 
 	local new: Entries = {}
 	local sum = 0
-	for _, stack in stacks do
+	local function add(stack: Grid.Stack): number
 		local key = Loot.GetKey(stack.N, stack.Crew)
-		if key then
-			new[key] = new[key] or { N = stack.N, Q = 0 }
-			new[key].Q += stack.Q
-			sum += ItemDefs[stack.N].Value * stack.Q
+		if not key then
+			return 0
 		end
+		new[key] = new[key] or { N = stack.N, Q = 0 }
+		new[key].Q += stack.Q
+		return ItemDefs[stack.N].Value * stack.Q
+	end
+	for _, stack in stacks do
+		sum += add(stack)
+	end
+	for _, stack in placed do
+		add(stack)
 	end
 	entries:set(new)
 	total:set(sum)

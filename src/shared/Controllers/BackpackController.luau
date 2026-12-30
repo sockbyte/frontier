@@ -36,10 +36,6 @@ local scope: Scope = Fusion.scoped(Fusion)
 local isOpen = scope:Value(false)
 local openChest = scope:Value(nil :: BasePart?) -- The block with its prompt
 
-local function getCaptainId(): number
-	return (player:GetAttribute("CaptainId") or player.UserId) :: number
-end
-
 local function close(): ()
 	isOpen:set(false)
 	openChest:set(nil)
@@ -117,7 +113,7 @@ end
 -- The open chest and the button to fill it. Lasts as long as `scope`, until it's closed.
 local function createChest(scope: Scope, block: BasePart): { Instance }
 	local key = (block.Parent :: Instance).Name
-	local replion: Replion.ClientReplion = (Replion.Client :: any):GetReplion(`Ship{getCaptainId()}`)
+	local replion: Replion.ClientReplion = (Replion.Client :: any):GetReplion(`Ship{Ships.GetCaptainId(player)}`)
 	local function getPart(): Grid.Part?
 		return Grid.FindPart(replion:Get("Ship") :: Grid.Ship, key)
 	end
@@ -206,11 +202,20 @@ local function createMenu(data: Replion.ClientReplion): ()
 	})
 end
 
+local function closeOnDeath(character: Model): ()
+	(character:WaitForChild("Humanoid") :: Humanoid).Died:Once(close)
+end
+
 function BackpackController:Start(): ()
 	(Replion.Client :: any):AwaitReplion("PlayerData", createMenu)
 
+	player.CharacterAdded:Connect(closeOnDeath)
+	if player.Character then
+		task.spawn(closeOnDeath, player.Character)
+	end
+
 	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt)
-		local ship = Ships.Get(getCaptainId())
+		local ship = Ships.Get(Ships.GetCaptainId(player))
 		if prompt:HasTag("ChestPrompt") and ship and prompt:IsDescendantOf(ship) then
 			openChest:set(prompt.Parent :: BasePart)
 			isOpen:set(true)

@@ -5,12 +5,14 @@ local RunService = game:GetService("RunService")
 local Iris = require(ReplicatedStorage.Packages.Iris)
 local Replion = require(ReplicatedStorage.Packages.Replion)
 local PlaceIds = require(ReplicatedStorage.Modules.PlaceIds)
+local Ships = require(ReplicatedStorage.Modules.Ships)
 local VoyageDefs = require(ReplicatedStorage.Modules.VoyageDefs)
 local VoyageNetworking = require(ReplicatedStorage.Network.VoyageNetworking)
 local player = Players.LocalPlayer
 
 local position, size = Iris.State(Vector2.new(20, 0)), Iris.State(Vector2.new(420, 280)) -- Clear of the game's menus
 local ringState = Iris.State(1)
+local joining = {} -- UserId -> whether they're coming, for everyone who's been aboard
 local data = nil
 local status = ""
 
@@ -33,15 +35,33 @@ local function button(label: string, request, ...)
 end
 
 -- Rings are how far out the island is: further is riskier and better paid.
-local function destination(label: string, request)
+local function destination(label: string, request, ...)
 	Iris.InputNum({ "Destination ring", 1, 1, #VoyageDefs.Rings }, { number = ringState })
-	button(label, request, ringState.value)
+	button(label, request, ringState.value, ...)
+end
+
+-- Ticks for who comes along, out of everyone aboard. Returns the UserIds picked.
+local function crewPicker()
+	local picked = {}
+	for _, other in Players:GetPlayers() do
+		if other ~= player and Ships.GetAboard(other) == player.UserId then
+			local id = other.UserId
+			joining[id] = joining[id] or Iris.State(false)
+			Iris.PushId(id)
+			Iris.Checkbox({ other.DisplayName }, { isChecked = joining[id] })
+			Iris.PopId()
+			if joining[id].value then
+				table.insert(picked, id)
+			end
+		end
+	end
+	return picked
 end
 
 local function citadelMenu(voyage)
 	if voyage.Ring == 0 then
 		Iris.Text({ "At the Citadel" })
-		destination("Launch voyage", VoyageNetworking.Launch)
+		destination("Launch voyage", VoyageNetworking.Launch, crewPicker())
 	else
 		Iris.Text({ `You left a voyage in ring {voyage.Ring}` })
 		button("Resume voyage", VoyageNetworking.Resume)

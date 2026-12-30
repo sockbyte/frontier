@@ -6,20 +6,20 @@ local VoyageNetworking = require(ReplicatedStorage:WaitForChild("Network"):WaitF
 local PlayerDataService = require(Services.PlayerDataService)
 local VoyageService = require(Services.VoyageService)
 
--- The captain, and whoever is aboard their ship and has loaded a slot
-local function getCrew(captain: Player): { Player }
+-- The captain, and whoever they picked who is aboard their ship and has loaded a slot
+local function getCrew(captain: Player, picked: { number }): { Player }
 	local crew = { captain }
 	for _, player in Players:GetPlayers() do
-		local isAboard = player ~= captain and Ships.GetAboard(player) == captain.UserId
-		if isAboard and PlayerDataService:GetSlotNumber(player) ~= 0 then
+		local isPicked = player ~= captain and table.find(picked, player.UserId) ~= nil
+		if isPicked and Ships.GetAboard(player) == captain.UserId and PlayerDataService:GetSlotNumber(player) ~= 0 then
 			table.insert(crew, player)
 		end
 	end
 	return crew
 end
 
-VoyageNetworking.Launch:Connect(function(player, ring)
-	return VoyageService:Launch(player, getCrew(player), ring)
+VoyageNetworking.Launch:Connect(function(player, ring, picked)
+	return VoyageService:Launch(player, getCrew(player, picked), ring)
 end)
 
 VoyageNetworking.Jump:Connect(function(player, ring)
