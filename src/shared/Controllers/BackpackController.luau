@@ -107,13 +107,12 @@ local function createStacks(
 						return current ~= nil and current.Slot == slot
 					end)
 				),
-				UI.Count(
-					scope,
-					scope:Computed(function(use: Use): number
+				UI.Tag(scope, {
+					Text = scope:Computed(function(use: Use): string
 						local stack: Grid.Stack? = use(stacks)[i]
-						return if stack then stack.Q else 0
-					end)
-				),
+						return if stack then tostring(stack.Q) else ""
+					end),
+				}),
 			}
 		)
 	end
@@ -149,7 +148,12 @@ local function createChest(scope: Scope, block: BasePart): { Instance }
 	end)
 
 	return {
-		UI.Divider(scope, UDim2.new(0, 0, 0.5, -1)),
+		scope:New("Frame")({
+			Position = UDim2.new(0, 0, 0.5, -1),
+			Size = UDim2.new(1, 0, 0, 2),
+			BackgroundColor3 = UI.Colors.Footer,
+			BorderSizePixel = 0,
+		}),
 		UI.Scroll(scope, { Position = UDim2.new(0, 0, 0.5, 1), Size = UDim2.new(1, 0, 0.5, -1) }, {
 			UI.Zone(scope, "Chest"),
 			createStacks(scope, part.N, PartDefs[part.N].Slots :: number, items, function(index)

@@ -13,7 +13,6 @@ local ItemDefs = require(Modules:WaitForChild("ItemDefs"))
 local Loot = require(Modules:WaitForChild("Loot"))
 local PartDefs = require(Modules:WaitForChild("PartDefs"))
 local PartModels = require(Modules:WaitForChild("PartModels"))
-local ShipDefs = require(Modules:WaitForChild("ShipDefs"))
 local Ships = require(Modules:WaitForChild("Ships"))
 local Stacks = require(Modules:WaitForChild("Stacks"))
 local Util = require(Modules:WaitForChild("Util"))
@@ -21,8 +20,6 @@ local VoyageDefs = require(Modules:WaitForChild("VoyageDefs"))
 local CarryService = require(script.Parent:WaitForChild("CarryService"))
 local PlayerDataService = require(script.Parent:WaitForChild("PlayerDataService"))
 
-local DECK_HEIGHT = 4
-local DECK_MARGIN = Vector2.new(8, 24) -- Walking space around the grid
 local PILE_SIZE = 12 -- The most items that show on the hold
 
 local ShipService = {}
@@ -52,7 +49,7 @@ end
 
 local function attach(ship: Model, model: PVInstance, offset: CFrame): ()
 	local deck = ship.PrimaryPart :: BasePart
-	Util.attach(deck, model, deck.CFrame * CFrame.new(0, DECK_HEIGHT / 2, 0) * offset)
+	Util.attach(deck, model, deck.CFrame * CFrame.new(0, deck.Size.Y / 2, 0) * offset)
 	model.Parent = ship
 end
 
@@ -86,32 +83,23 @@ local function showMaterials(ship: Model, materials: { [string]: number }): ()
 	end
 end
 
--- Grey-box hull until there are real ship models. The bow points along -Z.
+-- Grey-box hull until there are real ship models.
 local function buildHull(class: string): Model
-	local size = ShipDefs[class].Grid * Grid.CellSize + DECK_MARGIN
-
-	local deck = Instance.new("Part")
-	deck.Name = "Deck"
-	deck.Size = Vector3.new(size.X, DECK_HEIGHT, size.Y)
-	deck.Color = Color3.fromRGB(105, 80, 58)
-	deck.Material = Enum.Material.Wood
-	deck.Anchored = true
-
 	local ship = Instance.new("Model")
-	deck.Parent = ship
+	local deck = PartModels.CreateDeck(class, ship)
 	ship.PrimaryPart = deck
 
 	local spawnLocation = Instance.new("SpawnLocation")
 	spawnLocation.Name = "Spawn"
 	spawnLocation.Size = Vector3.new(6, 0.2, 6)
-	attach(ship, spawnLocation, CFrame.new(0, spawnLocation.Size.Y / 2, size.Y / 2 - 5))
+	attach(ship, spawnLocation, CFrame.new(0, spawnLocation.Size.Y / 2, deck.Size.Z / 2 - 5))
 
 	local hold = Instance.new("Part")
 	hold.Name = "Hold"
 	hold.Size = Vector3.new(5, 0.4, 5.4)
 	hold.Color = Color3.fromRGB(74, 56, 42)
 	hold.Material = Enum.Material.Wood
-	attach(ship, hold, CFrame.new(-9, hold.Size.Y / 2, size.Y / 2 - 5))
+	attach(ship, hold, CFrame.new(-9, hold.Size.Y / 2, deck.Size.Z / 2 - 5))
 
 	return ship
 end

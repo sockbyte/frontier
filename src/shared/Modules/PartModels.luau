@@ -6,16 +6,20 @@
 
 local Grid = require(script.Parent:WaitForChild("Grid"))
 local ItemDefs = require(script.Parent:WaitForChild("ItemDefs"))
+local ShipDefs = require(script.Parent:WaitForChild("ShipDefs"))
 local Util = require(script.Parent:WaitForChild("Util"))
 
 local CELL = Grid.CellSize
 local WALL = Grid.FloorHeight
 local THICKNESS = 0.5
 local ROOF = 2
+local DECK_HEIGHT = 4
+local DECK_MARGIN = Vector2.new(8, 24) -- Walking space around the grid
 
 type Look = { Color: Color3, Material: Enum.Material, Transparency: number? }
 
 local WOOD: Look = { Color = Color3.fromRGB(112, 82, 64), Material = Enum.Material.Wood }
+local DECK: Look = { Color = Color3.fromRGB(105, 80, 58), Material = Enum.Material.Wood }
 local TRIM: Look = { Color = Color3.fromRGB(138, 80, 54), Material = Enum.Material.Wood }
 local PANEL: Look = { Color = Color3.fromRGB(168, 130, 102), Material = Enum.Material.Wood }
 local BIRCH: Look = { Color = Color3.fromRGB(205, 189, 145), Material = Enum.Material.Wood }
@@ -192,38 +196,7 @@ local builders: { [string]: (Model) -> () } = {
 		add(model, IRON, Vector3.new(0.4, 0.4, 3), 0, 2.9)
 	end,
 
-	-- Only pictures, for the menus
-	Boat = function(model)
-		add(model, BIRCH, Vector3.new(2.4, 0.2, 2), -0.6, 0.3)
-		add(model, BIRCH, Vector3.new(1, 0.2, 1.1), 1, 0.3)
-		add(model, WOOD, Vector3.new(0.3, 1.5, 2.3), -1.8, 0)
-		add(model, WOOD, Vector3.new(0.4, 1.7, 0.4), 2.1, 0)
-
-		-- Planks along both sides, which meet at the bow
-		for side = -1, 1, 2 do
-			local straight = CFrame.new(-0.6, 0, side)
-			local bow = CFrame.new(1.3, 0, side * 0.5) * CFrame.Angles(0, side * math.rad(32), 0)
-			for length, at in { [2.4] = straight, [1.9] = bow } do
-				local function addPlank(look: Look, height: number, width: number, y: number)
-					local plank = add(model, look, Vector3.new(length, height, width), 0, y)
-					plank.CFrame = at * plank.CFrame
-				end
-				addPlank(PANEL, 1.2, 0.2, 0)
-				addPlank(WOOD, 0.1, 0.24, 0.5)
-				addPlank(TRIM, 0.25, 0.4, 1.1)
-			end
-		end
-
-		-- The mast, with a sail that gets narrower
-		add(model, WOOD, Vector3.new(0.25, 4.1, 0.25), 0.6, 0.3)
-		for i = 0, 2 do
-			local width = 2.1 - i * 0.45
-			add(model, CANVAS, Vector3.new(width, 0.75, 0.15), 0.45 - width / 2, 1.65 + i * 0.75)
-		end
-		add(model, PANEL, Vector3.new(2.4, 0.15, 0.25), -0.6, 1.5)
-		add(model, RED, Vector3.new(0.7, 0.35, 0.1), 0.95, 3.95)
-	end,
-
+	-- Only a picture, for the menus
 	Backpack = function(model)
 		-- Its front faces -Z
 		local function addFront(look: Look, size: Vector3, x: number, y: number, z: number)
@@ -276,7 +249,30 @@ function PartModels.Create(name: string): Model
 	return model
 end
 
--- The same, to hold in a hand.
+-- What a ship is built on, in the middle of the origin. The bow points along -Z.
+function PartModels.CreateDeck(class: string, parent: Model): BasePart
+	local size = ShipDefs[class].Grid * CELL + DECK_MARGIN
+	local deck = add(parent, DECK, Vector3.new(size.X, DECK_HEIGHT, size.Y), 0, -DECK_HEIGHT / 2)
+	deck.Name = "Deck"
+	return deck
+end
+
+-- A whole ship, only for pictures.
+function PartModels.CreateShip(ship: Grid.Ship): Model
+	local model = Instance.new("Model")
+	PartModels.CreateDeck(ship.Class, model)
+	for _, part in ship.Parts do
+		local partModel = PartModels.Create(part.N)
+		partModel:PivotTo(CFrame.new(0, DECK_HEIGHT / 2, 0) * Grid.GetOffset(ship, part))
+		for _, block in partModel:GetChildren() do
+			block.Parent = model
+		end
+	end
+	model.WorldPivot = CFrame.identity
+	return model
+end
+
+-- A single item, to hold in a hand.
 function PartModels.CreateTool(name: string): Tool
 	local tool = Instance.new("Tool")
 	tool.Name = name

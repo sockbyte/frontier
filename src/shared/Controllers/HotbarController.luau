@@ -16,6 +16,7 @@ local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Grid = require(Modules:WaitForChild("Grid"))
 local Hotbar = require(Modules:WaitForChild("Hotbar"))
 local ItemDefs = require(Modules:WaitForChild("ItemDefs"))
+local PartModels = require(Modules:WaitForChild("PartModels"))
 local Stacks = require(Modules:WaitForChild("Stacks"))
 local UI = require(Modules:WaitForChild("UI"))
 local Util = require(Modules:WaitForChild("Util"))
@@ -49,6 +50,7 @@ local player = Players.LocalPlayer
 local scope: Scope = Fusion.scoped(Fusion)
 local held = scope:Value(nil :: Tool?)
 local inventory = scope:Value({} :: { Grid.Stack })
+local ship = scope:Value(nil :: Grid.Ship?)
 local isWarning = scope:Value(false) -- Whether it says why they can't build
 local warned = 0
 
@@ -129,18 +131,12 @@ local function createSlot(
 	onClick: (() -> ())?,
 	children: any
 ): TextButton
-	local props = {
+	return UI.Button(scope, {
 		LayoutOrder = index,
-		BackgroundColor3 = UI.Colors.Panel,
+		BackgroundColor3 = UI.Colors.Slot,
 		Size = UDim2.fromOffset(SLOT_SIZE, SLOT_SIZE),
 		Visible = isShown,
-	}
-	return UI.Button(
-		scope,
-		props,
-		onClick,
-		nil,
-		{
+		[Children] = {
 			UI.Label(scope, { Position = UDim2.fromOffset(5, 3), ZIndex = 2, TextSize = 14, Text = key }),
 			scope:New("Frame")({
 				AnchorPoint = Vector2.new(0, 1),
@@ -152,8 +148,8 @@ local function createSlot(
 				Visible = selected,
 			}),
 			children,
-		} :: any
-	)
+		} :: any,
+	}, onClick)
 end
 
 local function createToolSlot(index: number): TextButton
@@ -181,7 +177,16 @@ local function createToolSlot(index: number): TextButton
 			local current = use(name)
 			return current and UI.Icon(scope, current)
 		end),
-		UI.Count(scope, count),
+		UI.Label(scope, {
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, -5, 1, -3),
+			ZIndex = 2,
+			TextSize = 14,
+			Text = count,
+			Visible = scope:Computed(function(use: Use)
+				return use(count) > 1
+			end),
+		}),
 		UI.Zone(scope, index),
 		UI.Drag(scope, name, function()
 			useTool(index)
@@ -195,21 +200,45 @@ local function createToolSlot(index: number): TextButton
 	})
 end
 
--- Greyed out while there's a `problem`, which is state.
-local function createMenuSlot(index: number, menu: string, picture: string, key: string, problem: any?): TextButton
+-- The player's own ship. Its data also changes with what's stored on it, so only a
+-- different layout makes a new one.
+local function createShipPicture(): any
+	local layout = scope:Computed(function(use: Use): string?
+		local data = use(ship)
+		if not data then
+			return nil
+		end
+		local parts = {}
+		for i, part in data.Parts do
+			parts[i] = `{part.N},{Grid.GetKey(part)}`
+		end
+		return table.concat(parts, " ")
+	end)
+	return scope:Computed(function(use: Use): Model?
+		return if use(layout) then PartModels.CreateShip(peek(ship)) else nil
+	end)
+end
+
+-- Greyed out while there's a `problem`. It and `picture` can be state.
+local function createMenuSlot(index: number, menu: string, picture: any, key: string, problem: any?): TextButton
 	local isOpen = scope:Computed(function(use: Use)
 		return use(UI.Menu) == menu
 	end)
-	local icon = UI.Icon(scope, picture)
-	icon.Position = UDim2.fromOffset(3, 3) -- Clear of the letter
 	return createSlot(index, key, true, isOpen, function()
 		press(index)
 	end, {
-		icon,
+		scope:Computed(function(use: Use, scope: Scope): any
+			local current = use(picture)
+			local icon = current and UI.Icon(scope, current)
+			if icon then
+				icon.Position = UDim2.fromOffset(3, 3) -- Clear of the letter
+			end
+			return icon
+		end),
 		scope:New("Frame")({
 			Size = UDim2.fromScale(1, 1),
 			ZIndex = 3,
-			BackgroundColor3 = UI.Colors.Panel,
+			BackgroundColor3 = UI.Colors.Slot,
 			BackgroundTransparency = 0.3,
 			BorderSizePixel = 0,
 			Visible = scope:Computed(function(use: Use)
@@ -237,7 +266,7 @@ function HotbarController:Start(): ()
 		buttons[i] = createToolSlot(i)
 	end
 	table.insert(buttons, createMenuSlot(TOOL_SLOTS + 1, "Inventory", "Backpack", "I"))
-	local build = createMenuSlot(TOOL_SLOTS + 2, "Build", "Boat", "B", BuildController.Problem)
+	local build = createMenuSlot(TOOL_SLOTS + 2, "Build", createShipPicture(), "B", BuildController.Problem)
 	table.insert(buttons, build)
 
 	UI.Tag(scope, {
@@ -259,6 +288,10 @@ function HotbarController:Start(): ()
 		inventory:set(data:Get("Inventory"))
 		data:OnChange("Inventory", function(new: { Grid.Stack })
 			inventory:set(new)
+		end)
+		ship:set(data:Get("Ship"))
+		data:OnChange("Ship", function(new: Grid.Ship)
+			ship:set(new)
 		end)
 		player.ChildAdded:Connect(function(child: Instance)
 			if child:IsA("Backpack") then

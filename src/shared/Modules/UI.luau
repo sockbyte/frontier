@@ -19,11 +19,9 @@ local Children, OnEvent = Fusion.Children, Fusion.OnEvent
 
 local MARGIN = 12
 local TAB_HEIGHT = 60
-local TAB_INSET = 6 -- Clears the window's rounded corner
 local FOOTER_HEIGHT = 76
 local TILE_SIZE = 82
 local WINDOW_SIZE = Vector2.new(382, 720) -- At most, which fits four tiles in a row
-local STRIPE_GAP = 24
 local OUTLINE = 0.03 -- Of a picture's size
 local DRAG_SIZE = 56
 local DRAG_DISTANCE = 6 -- Less than this is a click
@@ -50,10 +48,10 @@ end
 
 -- All state, so menus follow the theme
 UI.Colors = {
-	Panel = themed(Color3.fromRGB(239, 238, 244), Color3.fromRGB(41, 43, 39)),
-	Stripe = themed(Color3.fromRGB(232, 231, 238), Color3.fromRGB(46, 48, 44)),
-	Tile = themed(Color3.fromRGB(222, 222, 226), Color3.fromRGB(59, 61, 56)),
-	Divider = themed(Color3.fromRGB(214, 214, 217), Color3.fromRGB(59, 61, 56)),
+	Panel = themed(Color3.fromRGB(239, 238, 244), Color3.fromRGB(34, 34, 39)),
+	Tile = themed(Color3.fromRGB(224, 224, 226), Color3.fromRGB(52, 52, 59)),
+	Footer = themed(Color3.fromRGB(214, 214, 217), Color3.fromRGB(25, 25, 29)),
+	Slot = themed(Color3.fromRGB(239, 238, 244), Color3.fromRGB(41, 43, 39)), -- On the hotbar
 	Text = themed(Color3.fromRGB(38, 38, 42), Color3.fromRGB(250, 250, 250)),
 	Heading = shared:Value(Color3.fromRGB(140, 140, 148)),
 	Accent = shared:Value(Color3.fromRGB(255, 122, 51)),
@@ -96,7 +94,7 @@ function UI.Screen(scope: Scope, name: string, children: any): ScreenGui
 end
 
 function UI.Corner(scope: Scope): Instance
-	return scope:New("UICorner")({ CornerRadius = UDim.new(0, 6) })
+	return scope:New("UICorner")({ CornerRadius = UDim.new(0, 4) })
 end
 
 function UI.List(scope: Scope, direction: Enum.FillDirection, gap: number): Instance
@@ -137,22 +135,8 @@ function UI.Tag(scope: Scope, props: Props): TextLabel
 		TextColor3 = UI.Colors.Light,
 		TextSize = 14,
 		FontFace = UI.Font,
-		[Children] = UI.Padding(scope, 6, 2),
+		[Children] = { UI.Corner(scope), UI.Padding(scope, 7, 2) },
 	}, props)
-end
-
--- How many there are, for the corner of a tile. `count` is state, and one isn't shown.
-function UI.Count(scope: Scope, count: any): TextLabel
-	return UI.Label(scope, {
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -5, 1, -3),
-		ZIndex = 2,
-		TextSize = 14,
-		Text = count,
-		Visible = scope:Computed(function(use: Use)
-			return use(count) > 1
-		end),
-	})
 end
 
 -- `selected` can be state, and `children` goes on top of the button.
@@ -169,7 +153,7 @@ function UI.Button(scope: Scope, props: Props, onClick: (() -> ())?, selected: a
 		TextSize = 16,
 		FontFace = UI.Font,
 		[OnEvent("Activated") :: any] = onClick,
-		[Children] = children,
+		[Children] = { UI.Corner(scope), children },
 	}, props)
 end
 
@@ -221,16 +205,16 @@ local function createSilhouette(scope: Scope, icon: ViewportFrame): ViewportFram
 	return silhouette
 end
 
--- A picture of an item or ship part, filling its parent. Sways if `isTurning`, so flat
--- parts never face away. Items are inside an outline, but not parts, as some are see-through.
-function UI.Icon(scope: Scope, picture: string, isTurning: boolean?): ViewportFrame
-	local isPart = PartDefs[picture] ~= nil
+-- A picture of an item, ship part or other model, filling its parent. Sways if `isTurning`, so flat
+-- parts never face away. All but parts are inside an outline, as some of those are see-through.
+function UI.Icon(scope: Scope, picture: string | Model, isTurning: boolean?): ViewportFrame
+	local isPart = typeof(picture) == "string" and PartDefs[picture] ~= nil
 	local icon = scope:New("ViewportFrame")({
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		Ambient = Color3.fromRGB(170, 170, 170),
 	}) :: ViewportFrame
-	local model = PartModels.Create(picture)
+	local model = if typeof(picture) == "string" then PartModels.Create(picture) else picture
 	local extents = model:GetExtentsSize()
 	Util.setupViewportWith(icon, model, Vector3.new(0.4, 0.6, 0))
 
@@ -447,7 +431,7 @@ function UI.Tab(scope: Scope, name: string, picture: string, isOpen: any, onClic
 	end
 	scope:Hydrate(icon)({
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.fromScale(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 2),
 		Size = UDim2.fromOffset(38, 38),
 	})
 	return UI.Button(
@@ -464,7 +448,7 @@ function UI.Tab(scope: Scope, name: string, picture: string, isOpen: any, onClic
 			icon,
 			UI.Label(scope, {
 				AnchorPoint = Vector2.new(0.5, 1),
-				Position = UDim2.new(0.5, 0, 1, -3),
+				Position = UDim2.new(0.5, 0, 1, -6),
 				TextColor3 = color,
 				TextSize = 12,
 				Text = name,
@@ -482,7 +466,7 @@ function UI.Details(scope: Scope, name: any, getStats: (scope: Scope, name: stri
 				scope:New("Frame")({
 					Size = UDim2.fromOffset(60, 60),
 					BackgroundColor3 = UI.Colors.Tile,
-					[Children] = UI.Icon(scope, item, true),
+					[Children] = { UI.Corner(scope), UI.Icon(scope, item, true) },
 				}),
 				UI.Label(scope, {
 					Position = UDim2.fromOffset(70, 8),
@@ -499,52 +483,20 @@ function UI.Details(scope: Scope, name: any, getStats: (scope: Scope, name: stri
 	end)
 end
 
--- Splits a window across its width.
-function UI.Divider(scope: Scope, position: UDim2): Frame
-	return scope:New("Frame")({
-		Position = position,
-		Size = UDim2.new(1, 0, 0, 2),
-		BackgroundColor3 = UI.Colors.Divider,
-		BorderSizePixel = 0,
-	}) :: Frame
-end
-
--- Thin diagonal lines, for behind a window. A CanvasGroup, as others don't clip what's rotated.
-local function createStripes(scope: Scope): CanvasGroup
-	local lines = {}
-	for i = 1, (WINDOW_SIZE.X + WINDOW_SIZE.Y) // STRIPE_GAP do
-		local reach = i * STRIPE_GAP -- Along both sides, from the top left
-		lines[i] = scope:New("Frame")({
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(reach / 2, reach / 2),
-			Size = UDim2.fromOffset(reach * 1.5, 3),
-			Rotation = -45,
-			BackgroundColor3 = UI.Colors.Stripe,
-			BorderSizePixel = 0,
-		})
-	end
-	return scope:New("CanvasGroup")({
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = UI.Colors.Panel,
-		[Children] = { UI.Corner(scope), lines } :: any,
-	}) :: CanvasGroup
-end
-
 local shown: { [Instance]: boolean? } = {}
 
 -- `isShown` is state.
 function UI.Window(scope: Scope, isShown: any, tabs: any, body: any, footer: any): Frame
 	local window = scope:New("Frame")({
 		Size = UDim2.fromScale(0.5, 1),
-		BackgroundTransparency = 1,
+		BackgroundColor3 = UI.Colors.Panel,
 		Active = true,
 		Visible = isShown,
 		[Children] = {
-			createStripes(scope),
+			UI.Corner(scope),
 			scope:New("UISizeConstraint")({ MinSize = Vector2.new(210, 0), MaxSize = WINDOW_SIZE }),
 			scope:New("Frame")({
-				Position = UDim2.fromOffset(TAB_INSET, TAB_INSET),
-				Size = UDim2.new(1, -TAB_INSET * 2, 0, TAB_HEIGHT - TAB_INSET),
+				Size = UDim2.new(1, 0, 0, TAB_HEIGHT),
 				BackgroundTransparency = 1,
 				[Children] = { UI.List(scope, Enum.FillDirection.Horizontal, 0), tabs },
 			}),
@@ -558,10 +510,9 @@ function UI.Window(scope: Scope, isShown: any, tabs: any, body: any, footer: any
 				AnchorPoint = Vector2.new(0, 1),
 				Position = UDim2.fromScale(0, 1),
 				Size = UDim2.new(1, 0, 0, FOOTER_HEIGHT),
-				BackgroundTransparency = 1,
-				[Children] = { UI.Padding(scope, 8, 8), footer },
+				BackgroundColor3 = UI.Colors.Footer,
+				[Children] = { UI.Corner(scope), UI.Padding(scope, 8, 8), footer },
 			}),
-			UI.Divider(scope, UDim2.new(0, 0, 1, -FOOTER_HEIGHT)),
 		},
 	}) :: Frame
 
