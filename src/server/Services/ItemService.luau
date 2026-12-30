@@ -44,7 +44,7 @@ function ItemService:Spawn(name: string, cframe: CFrame): Model
 		block.Anchored = false
 	end
 
-	Util.createPrompt(blocks[1], name).Triggered:Connect(function(player: Player)
+	Util.createItemPrompt(blocks[1], name).Triggered:Connect(function(player: Player)
 		if model.Parent and ItemService:Give(player, name) then
 			model:Destroy()
 		end

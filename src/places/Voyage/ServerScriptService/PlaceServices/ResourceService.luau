@@ -81,7 +81,7 @@ local function onResourceAdded(instance: Instance): ()
 
 	local drops = getDrops(resource)
 	local block = resource:FindFirstChildWhichIsA("BasePart", true) :: BasePart
-	Util.createPrompt(block, drops[1]).Triggered:Connect(function(player: Player)
+	Util.createItemPrompt(block, drops[1]).Triggered:Connect(function(player: Player)
 		if not resource.Parent or not ItemService:Give(player, drops[1]) then
 			return
 		end

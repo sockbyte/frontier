@@ -3,13 +3,17 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local Replion = require(ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Replion"))
+
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Carry = require(Modules:WaitForChild("Carry"))
 local Grid = require(Modules:WaitForChild("Grid"))
 local ItemDefs = require(Modules:WaitForChild("ItemDefs"))
 local PartModels = require(Modules:WaitForChild("PartModels"))
 local ShipDefs = require(Modules:WaitForChild("ShipDefs"))
+local Ships = require(Modules:WaitForChild("Ships"))
 local Util = require(Modules:WaitForChild("Util"))
+local VoyageDefs = require(Modules:WaitForChild("VoyageDefs"))
 local CarryService = require(script.Parent:WaitForChild("CarryService"))
 local PlayerDataService = require(script.Parent:WaitForChild("PlayerDataService"))
 
@@ -23,6 +27,17 @@ local ShipService = {}
 local ships = Instance.new("Folder")
 ships.Name = "Ships"
 ships.Parent = workspace
+
+-- Spawned ships' data, for everyone to see. Channels are "Ship" and the captain's UserId.
+local replions: { [number]: Replion.ServerReplion } = {}
+
+local function save(captain: Player, data: Grid.Ship): ()
+	PlayerDataService:Set(captain, "Ship", data)
+	local replion = replions[captain.UserId]
+	if replion then
+		replion:Set("Ship", data)
+	end
+end
 
 local function attach(ship: Model, model: PVInstance, offset: CFrame): ()
 	local deck = ship.PrimaryPart :: BasePart
@@ -84,7 +99,7 @@ local function buildHull(class: string): Model
 end
 
 function ShipService:Get(captainId: number): Model?
-	return ships:FindFirstChild(tostring(captainId)) :: Model?
+	return Ships.Get(captainId)
 end
 
 function ShipService:Spawn(captain: Player, cframe: CFrame): Model
@@ -99,7 +114,7 @@ function ShipService:Spawn(captain: Player, cframe: CFrame): Model
 	showMaterials(ship, data.Materials)
 
 	local captainId = captain.UserId
-	Util.createPrompt(ship:FindFirstChild("Hold") :: BasePart).Triggered:Connect(function(player: Player)
+	Util.createItemPrompt(ship:FindFirstChild("Hold") :: BasePart).Triggered:Connect(function(player: Player)
 		local owner = Players:GetPlayerByUserId(captainId) -- They may have rejoined since
 		local held, count = Carry.Get(player)
 		local materials = held and ItemDefs[held].Materials
@@ -110,6 +125,11 @@ function ShipService:Spawn(captain: Player, cframe: CFrame): Model
 
 	ship:PivotTo(cframe)
 	ship.Parent = ships
+	replions[captainId] = Replion.Server.new({
+		Channel = `Ship{captainId}`,
+		ReplicateTo = "All",
+		Data = { Ship = data },
+	})
 
 	return ship
 end
@@ -118,6 +138,8 @@ function ShipService:Despawn(captainId: number): ()
 	local ship = ShipService:Get(captainId)
 	if ship then
 		ship:Destroy()
+		replions[captainId]:Destroy()
+		replions[captainId] = nil
 	end
 end
 
@@ -170,7 +192,7 @@ function ShipService:AddMaterials(captain: Player, materials: { [string]: number
 	for name, amount in materials do
 		new.Materials[name] = (new.Materials[name] or 0) + amount * times
 	end
-	PlayerDataService:Set(captain, "Ship", new)
+	save(captain, new)
 
 	local ship = ShipService:Get(captain.UserId)
 	if ship then
@@ -179,15 +201,25 @@ function ShipService:AddMaterials(captain: Player, materials: { [string]: number
 	return true
 end
 
+-- Who shares the sale of loot found now. It's all the captain's if they aren't on a voyage.
+function ShipService:GetLootCrew(captain: Player): VoyageDefs.Crew?
+	local voyage = PlayerDataService:Get(captain, "Voyage") :: VoyageDefs.Voyage?
+	return if voyage and voyage.Ring ~= 0 then voyage.Crew else nil
+end
+
 function ShipService:PlacePart(captain: Player, part: Grid.Part): boolean
 	local data = PlayerDataService:Get(captain, "Ship") :: Grid.Ship?
 	if not data or not Grid.CanPlace(data, part) then
 		return false
 	end
 
+	if ItemDefs[part.N] then
+		part.Crew = ShipService:GetLootCrew(captain)
+	end
+
 	local new = Util.deepcopy(data)
 	table.insert(new.Parts, part)
-	PlayerDataService:Set(captain, "Ship", new)
+	save(captain, new)
 
 	local ship = ShipService:Get(captain.UserId)
 	if ship then
@@ -211,7 +243,7 @@ function ShipService:RemovePart(captain: Player, key: string): Grid.Part?
 
 			local new = Util.deepcopy(data)
 			table.remove(new.Parts, i)
-			PlayerDataService:Set(captain, "Ship", new)
+			save(captain, new)
 
 			local ship = ShipService:Get(captain.UserId)
 			local model = ship and ship:FindFirstChild(key)

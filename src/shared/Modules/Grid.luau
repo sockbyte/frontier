@@ -11,6 +11,10 @@
 local ItemDefs = require(script.Parent:WaitForChild("ItemDefs"))
 local PartDefs = require(script.Parent:WaitForChild("PartDefs"))
 local ShipDefs = require(script.Parent:WaitForChild("ShipDefs"))
+local VoyageDefs = require(script.Parent:WaitForChild("VoyageDefs"))
+
+-- A pile of one item. Crew is who shares its sale, or nil if it's all its owner's.
+export type Stack = { N: string, Q: number, Crew: VoyageDefs.Crew? }
 
 export type Part = {
 	N: string, --Name, from PartDefs or a placeable item from ItemDefs
@@ -18,7 +22,8 @@ export type Part = {
 	Y: number,
 	F: number, --Floor, 1 is the deck
 	R: number, --Quarter turns
-	Items: { { N: string, Q: number } }?, --Chest contents
+	Items: { Stack }?, --Chest contents
+	Crew: VoyageDefs.Crew?, --Who shares its sale, if it's loot
 }
 
 export type Ship = {
@@ -181,8 +186,11 @@ function Grid.CanPlace(ship: Ship, part: Part): boolean
 	return getSize(part.N) ~= nil and fits(ship, getAllClaims(ship), part)
 end
 
--- Floor tiles have to stay while something relies on them. `part` must be from `ship.Parts`.
+-- Chests have to be empty, and floor tiles stay while something relies on them. `part` must be from `ship.Parts`.
 function Grid.CanRemove(ship: Ship, part: Part): boolean
+	if part.Items and #part.Items > 0 then
+		return false
+	end
 	if not isFloor(part) then
 		return true
 	end

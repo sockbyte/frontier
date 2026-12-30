@@ -35,7 +35,7 @@ local SHIP_HEIGHT = 1 -- The sea is at 0
 local TransitService = {}
 
 local berths: { Model } = {}
-local crewIds: { [number]: { number } } = {}
+local crews: { [number]: VoyageDefs.Crew } = {}
 
 -- The position at some distance out from the island, facing it.
 local function berthAt(berth: number, distance: number): CFrame
@@ -77,7 +77,7 @@ local function startTransit(captain: Player, voyage: VoyageDefs.Voyage): ()
 	local berth = claimBerth()
 	local ship = ShipService:Spawn(captain, berthAt(berth, TRANSIT_DISTANCE))
 	berths[berth] = ship
-	crewIds[captain.UserId] = voyage.Crew
+	crews[captain.UserId] = voyage.Crew
 
 	local isFirst = #voyage.Visited <= 1
 	local duration = if isFirst then VoyageDefs.FirstTransitTime else VoyageDefs.Rings[voyage.Ring].TransitTime
@@ -87,7 +87,7 @@ local function startTransit(captain: Player, voyage: VoyageDefs.Voyage): ()
 end
 
 local function board(player: Player, ship: Model, captainId: number): ()
-	if player.UserId ~= captainId and not table.find(crewIds[captainId], player.UserId) then
+	if player.UserId ~= captainId and not crews[captainId][tostring(player.UserId)] then
 		VoyageService:SendHome({ player })
 		return
 	end
@@ -153,7 +153,7 @@ local function onPlayerRemoving(player: Player): ()
 	player:SetAttribute("CaptainId", nil) -- So GetCrew no longer counts them
 	if #VoyageService:GetCrew(captainId) == 0 then
 		ShipService:Despawn(captainId)
-		crewIds[captainId] = nil
+		crews[captainId] = nil
 	elseif player.UserId == captainId then
 		awaitCaptain(captainId)
 	end

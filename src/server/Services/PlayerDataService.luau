@@ -43,16 +43,10 @@ Player joins (onPlayerAdded())
 
 ]]
 
---Todo move this type somewhere else
-type Inventory_Item_Data = {
-	N: string, --Name
-	Q: number, --Quantity
-}
-
 export type SlotData = {
 	Race: string,
 	Lunari: number,
-	Inventory: { Inventory_Item_Data },
+	Inventory: { Grid.Stack },
 	Ship: Grid.Ship,
 	Voyage: VoyageDefs.Voyage, -- Only used while this player is the captain
 }
@@ -301,9 +295,12 @@ local function onPlayerAdded(player: Player)
 		for _, slot: Slot in profile.Data.Slots do
 			local slotData = slot.SlotData :: { [string]: any }
 
-			-- Resets test ships saved in an older format. Remove before release.
+			-- Resets test ships and voyages saved in an older format. Remove before release.
 			if slotData.Ship and not slotData.Ship.Materials then
 				slotData.Ship = nil
+			end
+			if slotData.Voyage and slotData.Voyage.Crew[1] then
+				slotData.Voyage = nil
 			end
 
 			for k, v in pairs(SLOT_DATA_TEMPLATE :: { [string]: any }) do

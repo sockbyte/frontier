@@ -233,16 +233,22 @@ function Util.attach(to: BasePart, model: PVInstance, cframe: CFrame): ()
 	end
 end
 
--- An interaction with no text, just the button to press. PromptController decides
--- when it shows, from the item it gives.
-function Util.createPrompt(parent: Instance, item: string?): ProximityPrompt
+-- An interaction with no text, just the button to press.
+function Util.createPrompt(parent: Instance): ProximityPrompt
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = ""
 	prompt.MaxActivationDistance = 8
 	prompt.RequiresLineOfSight = false
+	prompt.Parent = parent
+	return prompt
+end
+
+-- A prompt that gives an item, or takes building materials if there's none. Only
+-- shows when it would do something (see PromptController).
+function Util.createItemPrompt(parent: Instance, item: string?): ProximityPrompt
+	local prompt = Util.createPrompt(parent)
 	prompt:SetAttribute("Item", item)
 	prompt:AddTag("ItemPrompt")
-	prompt.Parent = parent
 	return prompt
 end
 

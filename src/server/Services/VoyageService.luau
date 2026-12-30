@@ -116,7 +116,7 @@ function VoyageService:Launch(captain: Player, crew: { Player }, ring: number, i
 	end
 	new.Essence = VoyageDefs.StartingEssence
 	for _, player in crew do
-		table.insert(new.Crew, player.UserId)
+		new.Crew[tostring(player.UserId)] = PlayerDataService:GetSlotNumber(player)
 	end
 
 	return depart(captain, crew, new)

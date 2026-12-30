@@ -1,10 +1,13 @@
 --!strict
+-- Who sailed: UserId -> the save slot they sailed with
+export type Crew = { [string]: number }
+
 export type Voyage = {
 	Ring: number, -- 0 = docked at the Citadel
 	Island: string, -- GUID of the island's reserved server
 	Essence: number, -- Shared by the crew
 	Visited: { string }, -- Includes the current island
-	Crew: { number }, -- UserIds, captain included
+	Crew: Crew, -- Captain included
 }
 
 -- Sent as TeleportData. It passes through the client, so nothing valuable goes in here.
