@@ -17,7 +17,9 @@ local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 local TextChatService = game:GetService("TextChatService")
 
-local VoyageDefs = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("VoyageDefs"))
+local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Util = require(Modules:WaitForChild("Util"))
+local VoyageDefs = require(Modules:WaitForChild("VoyageDefs"))
 local Services = ServerScriptService:WaitForChild("Services")
 local DockService = require(Services:WaitForChild("DockService"))
 local PlayerDataService = require(Services:WaitForChild("PlayerDataService"))
@@ -33,7 +35,7 @@ local SHIP_HEIGHT = 1 -- The sea is at 0
 local TransitService = {}
 
 local berths: { Model } = {}
-local crews: { [number]: VoyageDefs.Crew } = {}
+local voyages: { [number]: VoyageDefs.Voyage } = {} -- By captain
 
 -- Where a ship waits out its transit, far from the island and the others.
 local function berthAt(berth: number): CFrame
@@ -77,7 +79,7 @@ local function startTransit(captain: Player, voyage: VoyageDefs.Voyage): ()
 	local berth = claimBerth()
 	local ship = ShipService:Spawn(captain, berthAt(berth))
 	berths[berth] = ship
-	crews[captain.UserId] = voyage.Crew
+	voyages[captain.UserId] = voyage
 
 	local isFirst = #voyage.Visited <= 1
 	local duration = if isFirst then VoyageDefs.FirstTransitTime else VoyageDefs.Rings[voyage.Ring].TransitTime
@@ -87,10 +89,18 @@ local function startTransit(captain: Player, voyage: VoyageDefs.Voyage): ()
 end
 
 local function board(player: Player, ship: Model, captainId: number): ()
-	if player.UserId ~= captainId and not crews[captainId][tostring(player.UserId)] then
+	local voyage, userId = voyages[captainId], tostring(player.UserId)
+	if player.UserId ~= captainId and not voyage.Crew[userId] then
 		VoyageService:SendHome({ player })
 		return
 	end
+
+	-- There's none when this place is played directly in Studio
+	local color = voyage.Colors[userId]
+	player:SetAttribute(
+		"CrewColor",
+		if color then Color3.fromHex(color) else Util.pickRandomUnique(VoyageDefs.CrewColors, 1)[1]
+	)
 
 	PlayerSessionService:SetState(player, if ship:GetAttribute("Phase") == "Docked" then "Playing" else "Transit")
 
@@ -153,7 +163,7 @@ local function onPlayerRemoving(player: Player): ()
 	player:SetAttribute("CaptainId", nil) -- So GetCrew no longer counts them
 	if #VoyageService:GetCrew(captainId) == 0 then
 		ShipService:Despawn(captainId)
-		crews[captainId] = nil
+		voyages[captainId] = nil
 	elseif player.UserId == captainId then
 		awaitCaptain(captainId)
 	end

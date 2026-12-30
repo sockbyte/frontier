@@ -22,7 +22,7 @@ How to work on this project. These apply to everything below.
 
 **UI & Art**
 - UI is minimal and modern, nothing super fancy, with no text everywhere explaining what things do.
-- Menus share one look, set by the build menu: a light panel on the left with orange tabs, tiles and a footer. Only one is open at a time.
+- Menus share one look, set by the build menu: a panel on the left with tabs in the accent color, tiles and a footer. There's a light and a dark mode. Only one is open at a time.
 - Fantastic Frontier art style: simple, blocky shapes (e.g. square logs).
 
 **Ownership**
@@ -142,6 +142,8 @@ Inspired by Lithmere's open-water travel, with a seamless visual arrival at the 
   - The player inventory isn't fully settled yet.
 - **Crews & Loot Split:**
   - The captain picks the crew from whoever is aboard when they launch.
+  - Every crew member gets a random accent color when the voyage starts, different from the rest of the crew's. They keep it until the voyage ends.
+  - Your accent color is the accent of your own menus and the color of your name in chat. Later it also marks you wherever the crew is shown, like a crew overview. Off a voyage, menus are orange.
   - Loot on the ship is split between the crew of the voyage it was found on, even if it's sold later or some of them are offline. Nobody outside that crew gets a share. What you find and keep in your backpack is yours.
   - Selling everything at once leaves out what's placed on the ship, as it may be decoration. Those are sold one kind at a time.
   - Only a ship's own crew can open its chests.

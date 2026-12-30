@@ -115,8 +115,10 @@ function VoyageService:Launch(captain: Player, crew: { Player }, ring: number, i
 		return false, "Invalid destination"
 	end
 	new.Essence = VoyageDefs.StartingEssence
-	for _, player in crew do
+	local colors = Util.pickRandomUnique(VoyageDefs.CrewColors, #crew)
+	for i, player in crew do
 		new.Crew[tostring(player.UserId)] = PlayerDataService:GetSlotNumber(player)
+		new.Colors[tostring(player.UserId)] = colors[i]:ToHex()
 	end
 
 	return depart(captain, crew, new)

@@ -332,6 +332,9 @@ local function onPlayerAdded(player: Player)
 			if slotData.Voyage and slotData.Voyage.Crew[1] then
 				slotData.Voyage = nil
 			end
+			if slotData.Voyage and not slotData.Voyage.Colors then
+				slotData.Voyage.Colors = {}
+			end
 
 			for k, v in pairs(SLOT_DATA_TEMPLATE :: { [string]: any }) do
 				if slotData[k] == nil then
