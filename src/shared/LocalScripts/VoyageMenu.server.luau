@@ -91,7 +91,7 @@ Iris:Connect(function()
 	Iris.Text({ `Backpack: {table.concat(backpack, ", ")}` })
 	if RunService:IsStudio() then
 		Iris.SameLine()
-		for _, name in { "Cabin", "Treasure", "Clear" } do
+		for _, name in { "Cabin", "Treasure", "IronOre", "Clear" } do
 			if Iris.Button({ name }).clicked() then
 				VoyageNetworking.DebugBuild:FireServer(name)
 			end

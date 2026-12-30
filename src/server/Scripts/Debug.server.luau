@@ -15,6 +15,7 @@ if game:GetService("RunService"):IsStudio() then
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
 	local Grid = require(ReplicatedStorage.Modules.Grid)
 	local VoyageNetworking = require(ReplicatedStorage.Network.VoyageNetworking)
+	local InventoryService = require(game:GetService("ServerScriptService").Services.InventoryService)
 	local ShipService = require(game:GetService("ServerScriptService").Services.ShipService)
 
 	-- A two-floor cabin with stairs, 4 squares wide and 5 long
@@ -54,6 +55,10 @@ if game:GetService("RunService"):IsStudio() then
 	VoyageNetworking.DebugBuild:Connect(function(player, name)
 		if name == "Cabin" then
 			buildCabin(player)
+		elseif name == "IronOre" then
+			for _ = 1, 25 do
+				InventoryService:Add(player, name)
+			end
 		elseif name == "Clear" then
 			-- Tiles last, as they can't be removed from under things
 			local parts = table.clone(PlayerDataService:Get(player, "Ship").Parts)

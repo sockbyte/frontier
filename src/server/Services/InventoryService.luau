@@ -3,11 +3,10 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Util = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Util"))
+local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Stacks = require(Modules:WaitForChild("Stacks"))
+local Util = require(Modules:WaitForChild("Util"))
 local PlayerDataService = require(script.Parent:WaitForChild("PlayerDataService"))
-
-local MAX_STACKS = 12
-local STACK_SIZE = 20
 
 local InventoryService = {}
 
@@ -19,18 +18,9 @@ function InventoryService:Add(player: Player, name: string): boolean
 	end
 
 	local new = Util.deepcopy(data)
-	for _, stack in new do
-		if stack.N == name and stack.Q < STACK_SIZE then
-			stack.Q += 1
-			PlayerDataService:Set(player, "Inventory", new)
-			return true
-		end
-	end
-
-	if #new >= MAX_STACKS then
+	if Stacks.Add(new, { N = name, Q = 1 }, Stacks.BackpackSlots) > 0 then
 		return false
 	end
-	table.insert(new, { N = name, Q = 1 })
 	PlayerDataService:Set(player, "Inventory", new)
 	return true
 end

@@ -9,6 +9,7 @@ local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Carry = require(Modules:WaitForChild("Carry"))
 local Grid = require(Modules:WaitForChild("Grid"))
 local ItemDefs = require(Modules:WaitForChild("ItemDefs"))
+local PartDefs = require(Modules:WaitForChild("PartDefs"))
 local PartModels = require(Modules:WaitForChild("PartModels"))
 local ShipDefs = require(Modules:WaitForChild("ShipDefs"))
 local Ships = require(Modules:WaitForChild("Ships"))
@@ -49,6 +50,11 @@ local function addPart(ship: Model, data: Grid.Ship, part: Grid.Part): ()
 	local model = PartModels.Create(part.N)
 	model.Name = Grid.GetKey(part)
 	attach(ship, model, Grid.GetOffset(data, part))
+
+	local def = PartDefs[part.N]
+	if def and def.Slots then
+		Util.createPrompt(model:FindFirstChildWhichIsA("BasePart") :: BasePart):AddTag("ChestPrompt")
+	end
 end
 
 -- Piles the ship's wood on the hold as logs, four to a layer. Other materials don't show yet.
@@ -254,6 +260,14 @@ function ShipService:RemovePart(captain: Player, key: string): Grid.Part?
 		end
 	end
 	return nil
+end
+
+-- Changes what's in a chest.
+function ShipService:SetItems(captain: Player, key: string, items: { Grid.Stack }): ()
+	local new = Util.deepcopy(PlayerDataService:Get(captain, "Ship") :: Grid.Ship)
+	local part = Grid.Find(new, key) :: Grid.Part
+	part.Items = items
+	save(captain, new)
 end
 
 return ShipService

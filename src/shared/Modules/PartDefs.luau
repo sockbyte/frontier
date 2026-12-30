@@ -4,6 +4,7 @@ type PartDef = {
 	Cost: { [string]: number }, -- Building materials
 	IsFloor: boolean?,
 	IsStairs: boolean?, -- Leaves an opening in the floor above
+	Slots: number?, -- How many stacks of Minor items it stores
 }
 
 -- What players can build. Names are saved on players and shared with ItemDefs, so
@@ -14,5 +15,5 @@ return {
 	Door = { Size = Vector2.new(2, 0), Cost = { Wood = 2 } },
 	Floor = { Size = Vector2.new(1, 1), Cost = { Wood = 1 }, IsFloor = true },
 	Stairs = { Size = Vector2.new(1, 3), Cost = { Wood = 3 }, IsStairs = true },
-	Chest = { Size = Vector2.new(2, 1), Cost = { Wood = 3 } },
+	Chest = { Size = Vector2.new(2, 1), Cost = { Wood = 3 }, Slots = 12 },
 } :: { [string]: PartDef }

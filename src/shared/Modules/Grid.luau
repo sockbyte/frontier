@@ -182,6 +182,16 @@ function Grid.GetKey(part: Part): string
 	return getClaims(part)[1]
 end
 
+-- Finds the part with this key.
+function Grid.Find(ship: Ship, partKey: string): Part?
+	for _, part in ship.Parts do
+		if Grid.GetKey(part) == partKey then
+			return part
+		end
+	end
+	return nil
+end
+
 function Grid.CanPlace(ship: Ship, part: Part): boolean
 	return getSize(part.N) ~= nil and fits(ship, getAllClaims(ship), part)
 end

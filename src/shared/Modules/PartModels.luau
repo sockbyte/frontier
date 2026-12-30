@@ -68,7 +68,7 @@ function PartModels.Create(name: string): Model
 		builders[name](model)
 	else
 		local def = PartDefs[name] or ItemDefs[name] :: any
-		local size = if def.Size then Vector3.new(def.Size.X * CELL, 2.5, def.Size.Y * CELL) else Vector3.one
+		local size = if def and def.Size then Vector3.new(def.Size.X * CELL, 2.5, def.Size.Y * CELL) else Vector3.one
 		local block = add(model, size, 0, 0)
 		block.Color = if ItemDefs[name] then LOOT else WOOD
 	end
