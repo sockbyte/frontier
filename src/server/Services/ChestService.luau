@@ -29,7 +29,7 @@ local function getChest(player: Player, key: string): (Grid.Part?, Player?)
 	end
 
 	local data = PlayerDataService:Get(captain, "Ship") :: Grid.Ship?
-	local part = data and Grid.Find(data, key)
+	local part = data and Grid.FindPart(data, key)
 	if not part or not PartDefs[part.N] or not PartDefs[part.N].Slots then
 		return nil, nil
 	end

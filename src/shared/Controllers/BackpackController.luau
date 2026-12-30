@@ -119,7 +119,7 @@ local function createChest(scope: Scope, block: BasePart): { Instance }
 	local key = (block.Parent :: Instance).Name
 	local replion: Replion.ClientReplion = (Replion.Client :: any):GetReplion(`Ship{getCaptainId()}`)
 	local function getPart(): Grid.Part?
-		return Grid.Find(replion:Get("Ship") :: Grid.Ship, key)
+		return Grid.FindPart(replion:Get("Ship") :: Grid.Ship, key)
 	end
 
 	local part = getPart() :: Grid.Part
