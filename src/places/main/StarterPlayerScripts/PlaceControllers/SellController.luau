@@ -78,12 +78,7 @@ local function createTile(tileScope: typeof(scope), key: string, entry: Entry): 
 		sell(key)
 	end, {
 		UI.Tag(tileScope, { Text = value }),
-		UI.Tag(tileScope, {
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -4, 0, 4),
-			BackgroundColor3 = UI.Colors.Heading,
-			Text = entry.Q,
-		}),
+		UI.Count(tileScope, entry.Q),
 	})
 end
 

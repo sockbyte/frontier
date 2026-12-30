@@ -1,10 +1,10 @@
--- Test window for trying out dark mode, until there are settings.
+-- Test window for trying out light mode, until there are settings.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Iris = require(ReplicatedStorage.Packages.Iris)
 local Replion = require(ReplicatedStorage.Packages.Replion)
 local UI = require(ReplicatedStorage.Modules.UI)
 
-local isDark = Iris.State(false)
+local isDark = Iris.State(true)
 isDark:onChange(function(value)
 	UI.IsDark:set(value)
 end)

@@ -1,7 +1,8 @@
 --!strict
 --[[
-	The bar at the bottom of the screen, instead of Roblox's: tools and items, then
-	the inventory and build mode. Slots can be dragged onto each other, and items off it.
+	The slots at the bottom of the screen, instead of Roblox's: tools and items, then
+	the inventory and build mode. Slots can be dragged onto each other, and items off
+	them. Empty ones only show while the inventory's open, to put things in.
 ]]
 
 local Players = game:GetService("Players")
@@ -25,7 +26,7 @@ local Children = Fusion.Children
 local peek = Fusion.peek :: (any) -> any -- Its own type trips up the checker
 
 local TOOL_SLOTS = Stacks.HotbarSlots
-local SLOT_SIZE = UI.HotbarHeight - 8
+local SLOT_SIZE = UI.HotbarHeight
 local MESSAGE_TIME = 2
 local KEYS: { { Enum.KeyCode } } = {
 	{ Enum.KeyCode.One },
@@ -119,38 +120,39 @@ local function press(index: number): ()
 	end
 end
 
-local function keyLabel(scope: Scope, key: string, side: number, selected: any): TextLabel
-	return UI.Label(scope, {
-		AnchorPoint = Vector2.new(side, 0),
-		Position = UDim2.new(side, if side == 0 then 4 else -4, 0, 2),
-		ZIndex = 2,
-		TextColor3 = scope:Computed(function(use: Use)
-			return use(if use(selected) then UI.Colors.Light else UI.Colors.Heading)
-		end),
-		TextSize = 12,
-		Text = key,
-	})
-end
-
--- Below the slot's labels.
-local function slotIcon(scope: Scope, picture: string): ViewportFrame
-	local icon = UI.Icon(scope, picture)
-	scope:Hydrate(icon)({
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -1),
-		Size = UDim2.fromOffset(SLOT_SIZE - 10, SLOT_SIZE - 10),
-	})
-	return icon
-end
-
-local function createSlot(index: number, selected: any, onClick: (() -> ())?, children: any): TextButton
-	local props = { LayoutOrder = index, Size = UDim2.fromOffset(SLOT_SIZE, SLOT_SIZE) }
+-- `isShown` and `selected` can be state.
+local function createSlot(
+	index: number,
+	key: string,
+	isShown: any,
+	selected: any,
+	onClick: (() -> ())?,
+	children: any
+): TextButton
+	local props = {
+		LayoutOrder = index,
+		BackgroundColor3 = UI.Colors.Panel,
+		Size = UDim2.fromOffset(SLOT_SIZE, SLOT_SIZE),
+		Visible = isShown,
+	}
 	return UI.Button(
 		scope,
 		props,
 		onClick,
-		selected,
-		{ keyLabel(scope, tostring(index), 0, selected), children } :: any
+		nil,
+		{
+			UI.Label(scope, { Position = UDim2.fromOffset(5, 3), ZIndex = 2, TextSize = 14, Text = key }),
+			scope:New("Frame")({
+				AnchorPoint = Vector2.new(0, 1),
+				Position = UDim2.fromScale(0, 1),
+				Size = UDim2.new(1, 0, 0, 3),
+				ZIndex = 2,
+				BackgroundColor3 = UI.Colors.Accent,
+				BorderSizePixel = 0,
+				Visible = selected,
+			}),
+			children,
+		} :: any
 	)
 end
 
@@ -171,21 +173,15 @@ local function createToolSlot(index: number): TextButton
 		end
 		return sum
 	end)
-	return createSlot(index, isHeld, nil, {
+	local isShown = scope:Computed(function(use: Use)
+		return use(name) ~= nil or use(UI.Menu) == "Inventory"
+	end)
+	return createSlot(index, tostring(index), isShown, isHeld, nil, {
 		scope:Computed(function(use: Use, scope: Scope): any
 			local current = use(name)
-			return current and slotIcon(scope, current)
+			return current and UI.Icon(scope, current)
 		end),
-		UI.Tag(scope, {
-			AnchorPoint = Vector2.new(1, 1),
-			Position = UDim2.new(1, -2, 1, -2),
-			TextSize = 11,
-			Text = count,
-			Visible = scope:Computed(function(use: Use)
-				return use(count) > 1
-			end),
-			[Children] = { UI.Corner(scope), UI.Padding(scope, 4, 1) },
-		}),
+		UI.Count(scope, count),
 		UI.Zone(scope, index),
 		UI.Drag(scope, name, function()
 			useTool(index)
@@ -204,15 +200,23 @@ local function createMenuSlot(index: number, menu: string, picture: string, key:
 	local isOpen = scope:Computed(function(use: Use)
 		return use(UI.Menu) == menu
 	end)
-	local icon = slotIcon(scope, picture)
-	scope:Hydrate(icon)({
-		ImageTransparency = scope:Computed(function(use: Use)
-			return if use(problem) then 0.75 else 0
-		end),
-	})
-	return createSlot(index, isOpen, function()
+	local icon = UI.Icon(scope, picture)
+	icon.Position = UDim2.fromOffset(3, 3) -- Clear of the letter
+	return createSlot(index, key, true, isOpen, function()
 		press(index)
-	end, { icon, keyLabel(scope, key, 1, isOpen) })
+	end, {
+		icon,
+		scope:New("Frame")({
+			Size = UDim2.fromScale(1, 1),
+			ZIndex = 3,
+			BackgroundColor3 = UI.Colors.Panel,
+			BackgroundTransparency = 0.3,
+			BorderSizePixel = 0,
+			Visible = scope:Computed(function(use: Use)
+				return use(problem) ~= nil
+			end),
+		}),
+	})
 end
 
 function HotbarController:Start(): ()
@@ -233,7 +237,7 @@ function HotbarController:Start(): ()
 		buttons[i] = createToolSlot(i)
 	end
 	table.insert(buttons, createMenuSlot(TOOL_SLOTS + 1, "Inventory", "Backpack", "I"))
-	local build = createMenuSlot(TOOL_SLOTS + 2, "Build", "Hammer", "B", BuildController.Problem)
+	local build = createMenuSlot(TOOL_SLOTS + 2, "Build", "Boat", "B", BuildController.Problem)
 	table.insert(buttons, build)
 
 	UI.Tag(scope, {
@@ -268,10 +272,13 @@ function HotbarController:Start(): ()
 
 		context.Parent = ReplicatedStorage
 		UI.Screen(scope, "Hotbar", {
-			UI.Bar(scope, {
+			scope:New("Frame")({
 				AnchorPoint = Vector2.new(0.5, 1),
 				Position = UDim2.new(0.5, 0, 1, -12),
-			}, Enum.FillDirection.Horizontal, buttons),
+				AutomaticSize = Enum.AutomaticSize.XY,
+				BackgroundTransparency = 1,
+				[Children] = { UI.List(scope, Enum.FillDirection.Horizontal, UI.Gap), buttons } :: any,
+			}),
 		})
 	end)
 end

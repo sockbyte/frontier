@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 
 local Fusion = require(ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Fusion"))
+local PartDefs = require(script.Parent:WaitForChild("PartDefs"))
 local PartModels = require(script.Parent:WaitForChild("PartModels"))
 local Util = require(script.Parent:WaitForChild("Util"))
 
@@ -18,9 +19,12 @@ local Children, OnEvent = Fusion.Children, Fusion.OnEvent
 
 local MARGIN = 12
 local TAB_HEIGHT = 60
+local TAB_INSET = 6 -- Clears the window's rounded corner
 local FOOTER_HEIGHT = 76
 local TILE_SIZE = 82
 local WINDOW_SIZE = Vector2.new(382, 720) -- At most, which fits four tiles in a row
+local STRIPE_GAP = 24
+local OUTLINE = 0.03 -- Of a picture's size
 local DRAG_SIZE = 56
 local DRAG_DISTANCE = 6 -- Less than this is a click
 
@@ -31,12 +35,12 @@ type Props = { [any]: any }
 local UI = {}
 
 UI.Gap = 6
-UI.HotbarHeight = 56
+UI.HotbarHeight = 60
 UI.ToolSize = 44
 
 local shared: Scope = Fusion.scoped(Fusion)
 
-UI.IsDark = shared:Value(false)
+UI.IsDark = shared:Value(true)
 
 local function themed(light: Color3, dark: Color3): any
 	return shared:Computed(function(use: Use)
@@ -46,10 +50,11 @@ end
 
 -- All state, so menus follow the theme
 UI.Colors = {
-	Panel = themed(Color3.fromRGB(239, 238, 244), Color3.fromRGB(34, 34, 39)),
-	Tile = themed(Color3.fromRGB(224, 224, 226), Color3.fromRGB(52, 52, 59)),
-	Footer = themed(Color3.fromRGB(214, 214, 217), Color3.fromRGB(25, 25, 29)),
-	Text = themed(Color3.fromRGB(38, 38, 42), Color3.fromRGB(236, 236, 241)),
+	Panel = themed(Color3.fromRGB(239, 238, 244), Color3.fromRGB(41, 43, 39)),
+	Stripe = themed(Color3.fromRGB(232, 231, 238), Color3.fromRGB(46, 48, 44)),
+	Tile = themed(Color3.fromRGB(222, 222, 226), Color3.fromRGB(59, 61, 56)),
+	Divider = themed(Color3.fromRGB(214, 214, 217), Color3.fromRGB(59, 61, 56)),
+	Text = themed(Color3.fromRGB(38, 38, 42), Color3.fromRGB(250, 250, 250)),
 	Heading = shared:Value(Color3.fromRGB(140, 140, 148)),
 	Accent = shared:Value(Color3.fromRGB(255, 122, 51)),
 	Light = shared:Value(Color3.new(1, 1, 1)), -- Text on the colors
@@ -91,7 +96,7 @@ function UI.Screen(scope: Scope, name: string, children: any): ScreenGui
 end
 
 function UI.Corner(scope: Scope): Instance
-	return scope:New("UICorner")({ CornerRadius = UDim.new(0, 4) })
+	return scope:New("UICorner")({ CornerRadius = UDim.new(0, 6) })
 end
 
 function UI.List(scope: Scope, direction: Enum.FillDirection, gap: number): Instance
@@ -132,8 +137,22 @@ function UI.Tag(scope: Scope, props: Props): TextLabel
 		TextColor3 = UI.Colors.Light,
 		TextSize = 14,
 		FontFace = UI.Font,
-		[Children] = { UI.Corner(scope), UI.Padding(scope, 7, 2) },
+		[Children] = UI.Padding(scope, 6, 2),
 	}, props)
+end
+
+-- How many there are, for the corner of a tile. `count` is state, and one isn't shown.
+function UI.Count(scope: Scope, count: any): TextLabel
+	return UI.Label(scope, {
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -5, 1, -3),
+		ZIndex = 2,
+		TextSize = 14,
+		Text = count,
+		Visible = scope:Computed(function(use: Use)
+			return use(count) > 1
+		end),
+	})
 end
 
 -- `selected` can be state, and `children` goes on top of the button.
@@ -150,7 +169,7 @@ function UI.Button(scope: Scope, props: Props, onClick: (() -> ())?, selected: a
 		TextSize = 16,
 		FontFace = UI.Font,
 		[OnEvent("Activated") :: any] = onClick,
-		[Children] = { UI.Corner(scope), children },
+		[Children] = children,
 	}, props)
 end
 
@@ -164,31 +183,81 @@ function UI.Bar(scope: Scope, props: Props, direction: Enum.FillDirection, child
 	}, props)
 end
 
--- A picture of a model, or an item or ship part's name, filling its parent. Sways if
--- `isTurning`, so flat parts never face away.
-function UI.Icon(scope: Scope, picture: string | Model, isTurning: boolean?): ViewportFrame
+local function sway(scope: Scope, model: Model): ()
+	local start = model:GetPivot()
+	local turning = RunService.PreRender:Connect(function()
+		model:PivotTo(start * CFrame.Angles(0, math.sin(os.clock()) * 0.35, 0))
+	end)
+	table.insert(scope, turning)
+end
+
+-- So a picture can take the color of its ImageColor3.
+local function paintWhite(model: Model): ()
+	for _, block in model:GetChildren() :: { any } do
+		block.Color = Color3.new(1, 1, 1)
+		block.Material = Enum.Material.SmoothPlastic
+	end
+end
+
+-- The same picture, but a bit bigger and all in the color of the text.
+local function createSilhouette(scope: Scope, icon: ViewportFrame): ViewportFrame
+	local silhouette = scope:New("ViewportFrame")({
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Ambient = Color3.new(1, 1, 1),
+		ImageColor3 = UI.Colors.Text,
+	}) :: ViewportFrame
+	local model = (icon:FindFirstChildOfClass("Model") :: Model):Clone()
+	local margin = Vector3.one * model:GetExtentsSize().Magnitude * OUTLINE * 2
+	for _, block in model:GetChildren() :: { any } do
+		block.Size += margin
+	end
+	paintWhite(model)
+	model.Parent = silhouette
+
+	local camera = (icon.CurrentCamera :: Camera):Clone()
+	camera.Parent = silhouette
+	silhouette.CurrentCamera = camera
+	return silhouette
+end
+
+-- A picture of an item or ship part, filling its parent. Sways if `isTurning`, so flat
+-- parts never face away. Items are inside an outline, but not parts, as some are see-through.
+function UI.Icon(scope: Scope, picture: string, isTurning: boolean?): ViewportFrame
+	local isPart = PartDefs[picture] ~= nil
 	local icon = scope:New("ViewportFrame")({
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		Ambient = Color3.fromRGB(170, 170, 170),
 	}) :: ViewportFrame
-	local model = if typeof(picture) == "string" then PartModels.Create(picture) else picture
+	local model = PartModels.Create(picture)
+	local extents = model:GetExtentsSize()
 	Util.setupViewportWith(icon, model, Vector3.new(0.4, 0.6, 0))
 
 	-- From far away, so parts keep their shape
 	local bounds, size = model:GetBoundingBox()
 	local camera = icon.CurrentCamera :: Camera
 	camera.FieldOfView = 15
-	camera.CFrame = CFrame.lookAt(bounds.Position + Vector3.new(0, 0.1, 1) * size.Magnitude * 3.9, bounds.Position)
+	camera.CFrame = CFrame.lookAt(bounds.Position + Vector3.new(0, 0.1, 1) * size.Magnitude * 4.2, bounds.Position)
 
-	if isTurning then
-		local start = model:GetPivot()
-		local turning = RunService.PreRender:Connect(function()
-			model:PivotTo(start * CFrame.Angles(0, math.sin(os.clock()) * 0.35, 0))
-		end)
-		table.insert(scope, turning)
+	-- Long items lie diagonally, like in a hand
+	if not isPart and extents.Y > 2 * math.min(extents.X, extents.Z) then
+		local tilt = CFrame.fromAxisAngle(camera.CFrame.LookVector, math.pi / 4)
+		model:PivotTo(CFrame.new(bounds.Position) * tilt * CFrame.new(-bounds.Position) * model:GetPivot())
 	end
-	return icon
+
+	local outer = icon
+	if not isPart then
+		outer = createSilhouette(scope, icon)
+		icon.Parent = outer
+	end
+	if isTurning then
+		sway(scope, model)
+		if outer ~= icon then
+			sway(scope, outer:FindFirstChildOfClass("Model") :: Model)
+		end
+	end
+	return outer
 end
 
 -- A picture with its name below. `name` can be state, and the tile's gone while it's nil.
@@ -365,24 +434,22 @@ function UI.Scroll(scope: Scope, props: Props, sections: any): ScrollingFrame
 	}, props)
 end
 
--- `picture` is the item or part to draw on it, in one color. `isOpen` can be state.
+-- `picture` is the item or part to draw on it. Parts are in one color. `isOpen` can be state.
 function UI.Tab(scope: Scope, name: string, picture: string, isOpen: any, onClick: (() -> ())?): TextButton
 	local color = scope:Computed(function(use: Use)
 		return use(if use(isOpen) then UI.Colors.Light else UI.Colors.Accent)
 	end)
 
 	local icon = UI.Icon(scope, picture)
+	if PartDefs[picture] then
+		scope:Hydrate(icon)({ ImageColor3 = color })
+		paintWhite(icon:FindFirstChildOfClass("Model") :: Model)
+	end
 	scope:Hydrate(icon)({
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 2),
+		Position = UDim2.fromScale(0.5, 0),
 		Size = UDim2.fromOffset(38, 38),
-		ImageColor3 = color,
 	})
-	for _, block in (icon:FindFirstChildOfClass("Model") :: Model):GetChildren() :: { any } do
-		block.Color = Color3.new(1, 1, 1)
-		block.Material = Enum.Material.SmoothPlastic
-	end
-
 	return UI.Button(
 		scope,
 		{
@@ -397,7 +464,7 @@ function UI.Tab(scope: Scope, name: string, picture: string, isOpen: any, onClic
 			icon,
 			UI.Label(scope, {
 				AnchorPoint = Vector2.new(0.5, 1),
-				Position = UDim2.new(0.5, 0, 1, -6),
+				Position = UDim2.new(0.5, 0, 1, -3),
 				TextColor3 = color,
 				TextSize = 12,
 				Text = name,
@@ -415,7 +482,7 @@ function UI.Details(scope: Scope, name: any, getStats: (scope: Scope, name: stri
 				scope:New("Frame")({
 					Size = UDim2.fromOffset(60, 60),
 					BackgroundColor3 = UI.Colors.Tile,
-					[Children] = { UI.Corner(scope), UI.Icon(scope, item, true) },
+					[Children] = UI.Icon(scope, item, true),
 				}),
 				UI.Label(scope, {
 					Position = UDim2.fromOffset(70, 8),
@@ -432,20 +499,52 @@ function UI.Details(scope: Scope, name: any, getStats: (scope: Scope, name: stri
 	end)
 end
 
+-- Splits a window across its width.
+function UI.Divider(scope: Scope, position: UDim2): Frame
+	return scope:New("Frame")({
+		Position = position,
+		Size = UDim2.new(1, 0, 0, 2),
+		BackgroundColor3 = UI.Colors.Divider,
+		BorderSizePixel = 0,
+	}) :: Frame
+end
+
+-- Thin diagonal lines, for behind a window. A CanvasGroup, as others don't clip what's rotated.
+local function createStripes(scope: Scope): CanvasGroup
+	local lines = {}
+	for i = 1, (WINDOW_SIZE.X + WINDOW_SIZE.Y) // STRIPE_GAP do
+		local reach = i * STRIPE_GAP -- Along both sides, from the top left
+		lines[i] = scope:New("Frame")({
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(reach / 2, reach / 2),
+			Size = UDim2.fromOffset(reach * 1.5, 3),
+			Rotation = -45,
+			BackgroundColor3 = UI.Colors.Stripe,
+			BorderSizePixel = 0,
+		})
+	end
+	return scope:New("CanvasGroup")({
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = UI.Colors.Panel,
+		[Children] = { UI.Corner(scope), lines } :: any,
+	}) :: CanvasGroup
+end
+
 local shown: { [Instance]: boolean? } = {}
 
 -- `isShown` is state.
 function UI.Window(scope: Scope, isShown: any, tabs: any, body: any, footer: any): Frame
 	local window = scope:New("Frame")({
 		Size = UDim2.fromScale(0.5, 1),
-		BackgroundColor3 = UI.Colors.Panel,
+		BackgroundTransparency = 1,
 		Active = true,
 		Visible = isShown,
 		[Children] = {
-			UI.Corner(scope),
+			createStripes(scope),
 			scope:New("UISizeConstraint")({ MinSize = Vector2.new(210, 0), MaxSize = WINDOW_SIZE }),
 			scope:New("Frame")({
-				Size = UDim2.new(1, 0, 0, TAB_HEIGHT),
+				Position = UDim2.fromOffset(TAB_INSET, TAB_INSET),
+				Size = UDim2.new(1, -TAB_INSET * 2, 0, TAB_HEIGHT - TAB_INSET),
 				BackgroundTransparency = 1,
 				[Children] = { UI.List(scope, Enum.FillDirection.Horizontal, 0), tabs },
 			}),
@@ -459,9 +558,10 @@ function UI.Window(scope: Scope, isShown: any, tabs: any, body: any, footer: any
 				AnchorPoint = Vector2.new(0, 1),
 				Position = UDim2.fromScale(0, 1),
 				Size = UDim2.new(1, 0, 0, FOOTER_HEIGHT),
-				BackgroundColor3 = UI.Colors.Footer,
-				[Children] = { UI.Corner(scope), UI.Padding(scope, 8, 8), footer },
+				BackgroundTransparency = 1,
+				[Children] = { UI.Padding(scope, 8, 8), footer },
 			}),
+			UI.Divider(scope, UDim2.new(0, 0, 1, -FOOTER_HEIGHT)),
 		},
 	}) :: Frame
 
