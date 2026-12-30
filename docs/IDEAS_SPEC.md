@@ -85,7 +85,11 @@ Every island on the Ring Map displays a **Security Rating** (e.g., `1.0` down to
    - You can **end your voyage and return to the Citadel at any time** to keep and sell your full haul.
    - Continuing deeper escalates mob difficulty, environmental weirdness, and loot value.
 6. **Death & Forced Return (Soft Extraction):**
-   - Dying drains **Essence** (whether from mobs, transit threats, or PvP).
+   - Running out of health knocks you down instead of killing you. You ragdoll and can only drag yourself along slowly.
+   - Anyone on the island can revive you, whether or not they're in your crew.
+   - Sailing solo, you can also revive yourself once per voyage.
+   - You die if nobody revives you within **2 minutes**, or as soon as you give up.
+   - Dying drains **Essence** (whether from mobs, transit threats, or PvP). Being knocked doesn't.
    - If Essence drops too low, the voyage forcibly ends and returns you to the Citadel.
    - **Penalty:** You keep your haul minus a **% salvage fee** *(exact % TBA)*.
 
@@ -167,7 +171,7 @@ A shared social hub modeled after *No Man's Sky*'s Anomaly:
 
 - **Telegraphed Risk:** Lawless status and Security Rating are visible on the Ring Map before jumping.
 - **No Ship Sinking:** PvP is on-foot / boarding only; persistent ships cannot be sunk.
-- **PvP Death:** Being killed by another player drains **Essence** the same way mob death does (risking forced return + salvage fee).
+- **PvP Death:** Being knocked by another player works the same way as by a mob, and dying from it drains **Essence** the same (risking forced return + salvage fee).
 - **Loot Rules *(leaning Option B, final details TBA)*:**
   - Current direction: Ship grid is protected; loot drops on player death while carrying it back to the ship.
   - *TBA idea to revisit:* Potentially allowing un-bolted items gathered from *that specific island* to be raidable until secured. Permanent decor and upgrades are always untouchable.
