@@ -9,6 +9,7 @@ local VoyageDefs = require(ReplicatedStorage.Modules.VoyageDefs)
 local VoyageNetworking = require(ReplicatedStorage.Network.VoyageNetworking)
 local player = Players.LocalPlayer
 
+local position, size = Iris.State(Vector2.new(20, 0)), Iris.State(Vector2.new(420, 280)) -- Clear of the game's menus
 local ringState = Iris.State(1)
 local data = nil
 local status = ""
@@ -72,7 +73,7 @@ Iris:Connect(function()
 	end
 
 	local voyage = data:Get("Voyage")
-	Iris.Window({ "Voyage" })
+	Iris.Window({ "Voyage" }, { position = position, size = size })
 
 	if game.PlaceId == PlaceIds.Voyage then
 		local ships = workspace:FindFirstChild("Ships")
