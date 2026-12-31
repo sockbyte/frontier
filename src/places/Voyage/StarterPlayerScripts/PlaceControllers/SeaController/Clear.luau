@@ -140,12 +140,23 @@ function Clear.Load(size: number): (MeshPart, MeshPart, MeshPart)
 	return createWater(Clear.Still, size), createWater(Clear.Loose, size), createBed()
 end
 
--- How well you can see into the water at a distance from the camera, up to 1. `height` is how far
--- the camera is above it: the flatter you look at water, the more it only mirrors the sky.
-function Clear.GetClarity(distance: number, height: number): number
-	local x = math.clamp((DEFS.Reach - distance) / (DEFS.Reach - DEFS.From), 0, 1)
-	local steepness = math.min(math.abs(height) / math.max(distance, 0.01), 1)
-	return x * x * (3 - 2 * x) * (1 - (1 - steepness) ^ DEFS.Mirror)
+local function smooth(x: number): number
+	x = math.clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+
+-- How well you can see in the water at a distance from the camera, up to 1.
+function Clear.GetFade(distance: number): number
+	return smooth((DEFS.Reach - distance) / (DEFS.Reach - DEFS.From))
+end
+
+-- The same from above it. `height` is how far the camera is above it: the flatter you look at water,
+-- the more it only mirrors the sky. From close to it that's all it does, or you'd see through it
+-- right in front of you. Also returns what GetFade does.
+function Clear.GetClarity(distance: number, height: number): (number, number)
+	local steepness, fade = math.clamp(height / math.max(distance, 0.01), 0, 1), Clear.GetFade(distance)
+	local clarity = fade * smooth((height - DEFS.Low) / (DEFS.High - DEFS.Low)) * (1 - (1 - steepness) ^ DEFS.Mirror)
+	return clarity, fade
 end
 
 local spares: { Pieces.Piece } = { {}, {}, {} } -- For what Clear.Add splits

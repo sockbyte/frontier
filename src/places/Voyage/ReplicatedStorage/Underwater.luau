@@ -6,12 +6,15 @@
 	whole screen, which costs a lot more than everything else about the sea.
 ]]
 
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local SeaDefs = require(ReplicatedStorage:WaitForChild("SeaDefs"))
 
 local DEFS = SeaDefs.Clear
 local THICKNESS = 6 -- Over how much depth each layer starts, so that nothing changes at once
+local SUN_FROM, SUN_TO = 0, 0.35 -- How high the sun is when it starts to get light in there, and when it's day
+local LOWEST = math.sin(math.rad(42)) -- How far to the side the sun can seem to be, as water bends its light down
 
 local Underwater = {}
 
@@ -42,6 +45,17 @@ end
 -- How something in the water looks from above.
 function Underwater.GetColor(color: Color3, depth: number): Color3
 	return Underwater.Cover(Underwater.Tint(color, depth), depth)
+end
+
+-- Where the sun is from under water, and how much light there is, up to 1.
+function Underwater.GetSun(): (Vector3, number)
+	local sun = Lighting:GetSunDirection()
+	local light = math.clamp((sun.Y - SUN_FROM) / (SUN_TO - SUN_FROM), 0, 1)
+	local aside = Vector3.new(sun.X, 0, sun.Z)
+	if sun.Y < 0 or aside.Magnitude > LOWEST then
+		aside = aside.Unit * LOWEST
+	end
+	return aside + Vector3.yAxis * math.sqrt(1 - aside:Dot(aside)), light
 end
 
 return Underwater

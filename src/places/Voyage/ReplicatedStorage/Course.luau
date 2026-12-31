@@ -47,6 +47,12 @@ function Course.GetDrift(ship: Model): Vector3
 	return (ship:GetAttribute("Dock") :: CFrame).ZVector * Course.Speed * (START / 2 - time + speedUp(time, START))
 end
 
+-- How fast the sea moves past, for those on this ship.
+function Course.GetFlow(ship: Model): Vector3
+	local x = math.clamp(getTime(ship) / START, 0, 1)
+	return (ship:GetAttribute("Dock") :: CFrame).ZVector * Course.Speed * (1 - x * x * (3 - 2 * x))
+end
+
 function Course.IsMet(ship: Model): boolean
 	return getTime(ship) >= START
 end

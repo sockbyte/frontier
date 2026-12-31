@@ -11,6 +11,7 @@ local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Ships = require(Modules:WaitForChild("Ships"))
 local UI = require(Modules:WaitForChild("UI"))
 local KnockNetworking = require(ReplicatedStorage:WaitForChild("Network"):WaitForChild("KnockNetworking"))
+local Course = require(ReplicatedStorage:WaitForChild("Course"))
 
 local CRAWL_SPEED = 3
 local CRAWL_FORCE = 9000
@@ -38,8 +39,12 @@ local function createCrawl(root: BasePart): LinearVelocity
 	return crawl
 end
 
--- Of the ship we're lying on.
+-- Of the ship we're lying on, or the sea.
 local function getDeckVelocity(): Vector3
+	local own = Ships.Get(Ships.GetCaptainId(player))
+	if own and player:GetAttribute("Swimming") then
+		return Course.GetFlow(own)
+	end
 	local captainId = Ships.GetAboard(player)
 	local ship = captainId and Ships.Get(captainId)
 	return if ship and ship.PrimaryPart then ship.PrimaryPart.AssemblyLinearVelocity else Vector3.zero

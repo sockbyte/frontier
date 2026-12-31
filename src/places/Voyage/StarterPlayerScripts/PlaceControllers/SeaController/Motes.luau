@@ -15,6 +15,7 @@ local DEFS = SeaDefs.Motes
 local AREA = SeaDefs.Clear.Reach * 2 -- How wide it is around the camera. They come back in on the other side.
 local CORNERS = { Vector3.new(-1, 0, -0.5), Vector3.new(0.7, 0, -0.7), Vector3.new(0.1, 0, 0.8) }
 local SWAY = 1.2 -- How far they go around
+local FULL_SIZE = 16 -- How far away they aren't smaller anymore, as they're only specks up close too
 
 type Mote = { At: Vector3, Turn: CFrame, Size: number, Speed: number, Strength: number }
 
@@ -50,8 +51,8 @@ function Motes.Load(size: number): MeshPart
 	return part
 end
 
--- Both are in the water.
-function Motes.Move(camera: Vector3, middle: Vector3): ()
+-- Both are in the water. `isUnder` is whether the camera is below the surface.
+function Motes.Move(camera: Vector3, middle: Vector3, isUnder: boolean): ()
 	local time = workspace:GetServerTimeNow() % 10000
 	local corner = Vector3.new(camera.X - AREA / 2, 0, camera.Z - AREA / 2)
 	local positions: { Vector3 }, alphas: { number } = {}, {}
@@ -60,10 +61,13 @@ function Motes.Move(camera: Vector3, middle: Vector3): ()
 		local at = mote.At + Vector3.new(math.sin(angle), math.sin(angle * 0.7) * 0.5, math.cos(angle)) * SWAY
 		local offset = at - corner
 		at = corner + Vector3.new(offset.X % AREA, at.Y, offset.Z % AREA)
-		local alpha = mote.Strength * Clear.GetClarity((at - camera).Magnitude, camera.Y)
+		local distance = (at - camera).Magnitude
+		local alpha = mote.Strength
+			* (if isUnder then Clear.GetFade(distance) else Clear.GetClarity(distance, camera.Y))
 		local turn = CFrame.Angles(angle, 0, angle * 0.6) * mote.Turn
+		local size = mote.Size * math.min(distance / FULL_SIZE, 1)
 		for _, side in CORNERS do
-			table.insert(positions, at + turn * side * mote.Size - middle - Vector3.yAxis * Motes.Height)
+			table.insert(positions, at + turn * side * size - middle - Vector3.yAxis * Motes.Height)
 			table.insert(alphas, alpha)
 		end
 	end

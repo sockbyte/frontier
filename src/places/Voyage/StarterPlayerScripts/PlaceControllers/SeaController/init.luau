@@ -4,7 +4,8 @@
 	and moving past while the ship is in transit (see Course).
 
 	Every layer of water is a few big squares. The one around the camera is a mesh with waves
-	and with holes for ships, so that holds are dry.
+	and with holes for ships, so that holds are dry. While the camera is in the water, there's
+	only the surface from below (see Window), as nothing else of it can be seen.
 ]]
 
 local Players = game:GetService("Players")
@@ -16,15 +17,17 @@ local Ships = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Sh
 local Course = require(ReplicatedStorage:WaitForChild("Course"))
 local Outline = require(ReplicatedStorage:WaitForChild("Outline"))
 local SeaDefs = require(ReplicatedStorage:WaitForChild("SeaDefs"))
+local Water = require(ReplicatedStorage:WaitForChild("Water"))
 local Waves = require(ReplicatedStorage:WaitForChild("Waves"))
 local Clear = require(script:WaitForChild("Clear"))
 local Foam = require(script:WaitForChild("Foam"))
+local Haze = require(script:WaitForChild("Haze"))
 local Hull = require(script:WaitForChild("Hull"))
 local Meshes = require(script:WaitForChild("Meshes"))
 local Motes = require(script:WaitForChild("Motes"))
-local Shafts = require(script:WaitForChild("Shafts"))
 local Shallows = require(script:WaitForChild("Shallows"))
 local Surface = require(script:WaitForChild("Surface"))
+local Window = require(script:WaitForChild("Window"))
 
 local SQUARE = 2048 -- The biggest that parts can be
 local SHIP_REACH = 250 -- How close the camera has to be for a ship to open the sea up
@@ -34,6 +37,8 @@ local RATE = 20 -- How often the water moves. What it moves past does every fram
 local TURN = math.cos(math.rad(12)) -- How far the camera can turn until then, as what isn't seen isn't drawn
 local SHORE_DEPTH = 4.5 -- How far foam goes into the land
 local SHORE_POINTS = 12 -- How much of the shore is one piece of foam
+local WATERLINE = 0.1 -- How far through the surface the camera has to go, so that it doesn't flicker
+local UNDER_STEP = 16 -- How far the camera goes in the water before everything in it follows
 
 type Ship = { Model: Model, Deck: BasePart, Distance: number }
 
@@ -51,6 +56,10 @@ local hullFoams: { [Model]: Hull.HullFoam } = {}
 local shore: { Foam.Foam } = {}
 local clears: { MeshPart } = {} -- The water you can see into
 local bed: BasePart? = nil
+local covers: { BasePart } = {} -- What isn't there from below
+local belows: { BasePart } = {} -- And what only is from there
+local isUnder = false -- Whether the camera is in the water
+local isWindowDue = true -- Whether that moves in this frame, which is every other one
 local wasTick = false -- In the last frame
 local lastMiddle = Vector3.zero
 local isLoading = false
@@ -98,13 +107,15 @@ local function createSurface(): ()
 			part.Parent = folder
 			square:Destroy()
 			squares[i] = part
+			table.insert(covers, part)
 		end
 	end
+	local window, gloom = Window.Load(Surface.Size), Haze.Load()
 	for _, new in
 		{
+			{ Part = window, Height = Window.Height },
 			{ Part = still, Height = Clear.Height },
 			{ Part = loose, Height = Clear.Height },
-			{ Part = Shafts.Load(Surface.Size), Height = Shafts.Height },
 			{ Part = Motes.Load(Surface.Size), Height = Motes.Height },
 		}
 	do
@@ -113,8 +124,13 @@ local function createSurface(): ()
 		heights[#squares] = new.Height
 		new.Part.Parent = folder
 	end
-	bottom.Parent = folder
-	clears, bed = { still, loose }, bottom
+	gloom.Parent, bottom.Parent = folder, folder
+	table.insert(covers, still)
+	table.insert(covers, loose)
+	clears, bed, belows = { still, loose }, bottom, { window, gloom }
+	for _, part in belows do
+		part.LocalTransparencyModifier = 1
+	end
 end
 
 -- One at a time, as clients only have room for a few meshes that can still grow.
@@ -199,28 +215,69 @@ local function updateShoreFoam(camera: CFrame, isShown: boolean): ()
 	end
 end
 
+local function setUnder(isIn: boolean): ()
+	if isIn == isUnder then
+		return
+	end
+	isUnder, isWindowDue = isIn, true
+	for _, part in covers do
+		part.LocalTransparencyModifier = if isIn then 1 else 0
+	end
+	for _, part in belows do
+		part.LocalTransparencyModifier = if isIn then 0 else 1
+	end
+	if not isIn then
+		Haze.Hide()
+	end
+end
+
+-- Moves what's around the camera while it's in the water, `depth` below the surface.
+local function updateUnder(camera: CFrame, depth: number, state: Vector2, drift: Vector3): Vector3
+	local eye = camera.Position + drift - Vector3.yAxis * SeaDefs.Level
+	local middle = Vector3.new(math.round(eye.X / UNDER_STEP), 0, math.round(eye.Z / UNDER_STEP)) * UNDER_STEP
+	moveSquares(middle - drift, Waves.GetSpread(state))
+	local haze, light = Haze.Show(camera, depth)
+	if bed and (isWindowDue or middle ~= lastMiddle) then
+		Window.Move(eye, camera.LookVector, middle, state, haze, light)
+	end
+	isWindowDue = not isWindowDue
+	return middle
+end
+
 local function update(isTick: boolean): ()
 	local own = Ships.Get(Ships.GetCaptainId(player))
 	if not own or not own:GetAttribute("Sea") then
+		setUnder(false)
 		return
 	end
 
 	local camera, drift = workspace.CurrentCamera.CFrame, Course.GetDrift(own)
+	local depth = (if isFlat then SeaDefs.Level else Water.GetHeight(own, camera.Position)) - camera.Y
+	local wasUnder = isUnder
+	setUnder(depth > (if isUnder then -WATERLINE else WATERLINE) and not Water.IsDry(camera.Position))
+	isTick = isTick or wasUnder and not isUnder -- The surface hasn't moved in the meantime
+
 	local ships = findShips(camera.Position)
 	local holes: { Surface.Hole } = {}
-	for _, ship in ships do
+	for _, ship in if isUnder then {} else ships do
 		Hull.AddHoles(holes, ship.Model:GetAttribute("Class") :: string, ship.Deck, drift)
 	end
 
-	local state = Waves.GetState(own)
-	local spread = (1 + state.Y) / 2
-	local middle = Surface.GetMiddle(camera.Position + drift)
-	moveSquares(middle - drift, spread)
-	Surface.Update(camera.Position + drift, camera.LookVector, state, holes, spread, isTick)
+	local state, middle = Waves.GetState(own), nil :: any
+	if isUnder then
+		middle = updateUnder(camera, depth, state, drift)
+	else
+		local spread = Waves.GetSpread(state)
+		middle = Surface.GetMiddle(camera.Position + drift)
+		moveSquares(middle - drift, spread)
+		Surface.Update(camera.Position + drift, camera.LookVector, state, holes, spread, isTick)
+	end
 	if bed then
-		local isUnder = camera.Y < SeaDefs.Level + Surface.GetHeight(camera.X + drift.X, camera.Z + drift.Z)
-		for _, part in clears do
-			part.DoubleSided = isUnder
+		if not isUnder then -- Waves can still be higher than it close by
+			local isLow = camera.Y < SeaDefs.Level + Surface.GetHeight(camera.X + drift.X, camera.Z + drift.Z)
+			for _, part in clears do
+				part.DoubleSided = isLow
+			end
 		end
 		local place = Clear.MoveBed(camera.Position + drift) - drift
 		bed.Position = Vector3.new(place.X, SeaDefs.Level, place.Z)
@@ -228,17 +285,12 @@ local function update(isTick: boolean): ()
 	end
 	if bed and (wasTick or middle ~= lastMiddle) then -- Not on the tick itself, so that there's less to do at once
 		local eye = camera.Position + drift - Vector3.yAxis * SeaDefs.Level
-		local decks: { BasePart } = {}
-		for i, ship in ships do
-			decks[i] = ship.Deck
-		end
-		Motes.Move(eye, middle)
-		Shafts.Move(eye, middle, drift, decks)
+		Motes.Move(eye, middle, isUnder)
 	end
 	wasTick, lastMiddle = isTick, middle
-	updateHullFoam(ships, drift, isTick)
+	updateHullFoam(if isUnder then {} else ships, drift, isTick)
 	if isTick then
-		updateShoreFoam(camera, Course.IsMet(own))
+		updateShoreFoam(camera, Course.IsMet(own) and not isUnder)
 	end
 end
 

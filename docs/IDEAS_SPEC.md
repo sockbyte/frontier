@@ -108,6 +108,8 @@ Inspired by Lithmere's open-water travel, with a seamless visual arrival at the 
   - When transit finishes, the ship reaches the island's **outer harbor approach** (a brief sail-in where docked ships come into view).
 - **Vessels:** Regular **boats** for now (airships were considered earlier and remain parked).
 - **Sea:** Real waves that gently rock ships, calmer in harbor. How rough it is differs per crew, so storms can come later.
+  - The water is see-through up close and gets shallow and turquoise around islands.
+  - **Swimming:** Players float and can swim, but not use tools or build. They can climb out onto ships, docks and shores. Anyone who falls overboard while sailing is soon put back on deck, for free.
 - **Social Isolation:**
   - While in **Transit**, players are placed in a **separate chat channel** (talking only with their own crew/transit group) and see a **crew-only player list / leaderboard**.
   - Upon **entering the island/harbor**, chat and the player list merge with all other players/ships on that island (and split back into crew-only upon departing).

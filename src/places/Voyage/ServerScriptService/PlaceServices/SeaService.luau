@@ -6,8 +6,11 @@
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Replion = require(ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Replion"))
+local Ships = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Ships"))
+local SeaNetworking = require(ReplicatedStorage:WaitForChild("Network"):WaitForChild("SeaNetworking"))
 local Outline = require(ReplicatedStorage:WaitForChild("Outline"))
 local SeaDefs = require(ReplicatedStorage:WaitForChild("SeaDefs"))
 local Waves = require(ReplicatedStorage:WaitForChild("Waves"))
@@ -149,6 +152,25 @@ function SeaService:SetGround(points: { Vector3 }, quads: { { number } }): ()
 		table.insert(docks, (dock :: BasePart).CFrame)
 	end
 	Replion.Server.new({ Channel = "Shore", ReplicateTo = "All", Data = { Lines = lines, Docks = docks } })
+end
+
+-- For trying out waves (see WaveMenuController). Nobody's listening outside of Studio.
+function SeaService:Start(): ()
+	if not RunService:IsStudio() then
+		return
+	end
+	SeaNetworking.Tune:Connect(function(_, name: string, value: number)
+		if Waves.Tuning[name] and value == value then
+			local least = if name:find("Length") then 0.2 else 0 -- Waves that short would be endlessly steep
+			ReplicatedStorage.Waves:SetAttribute(name, math.clamp(value, least, 5))
+		end
+	end)
+	SeaNetworking.SetState:Connect(function(player: Player, name: string)
+		local ship = Ships.Get(Ships.GetCaptainId(player))
+		if ship and SeaDefs.States[name] then
+			SeaService:SetState(ship, name)
+		end
+	end)
 end
 
 return SeaService

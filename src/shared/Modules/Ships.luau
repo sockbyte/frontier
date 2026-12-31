@@ -19,10 +19,10 @@ function Ships.GetCaptainId(player: Player): number
 	return (player:GetAttribute("CaptainId") or player.UserId) :: number
 end
 
--- Returns the UserId of the captain whose ship the player is standing on.
+-- Returns the UserId of the captain whose ship the player is standing on. In the water beside it doesn't count.
 function Ships.GetAboard(player: Player): number?
 	local ships, character = workspace:FindFirstChild("Ships"), player.Character
-	if not ships or not character then
+	if not ships or not character or player:GetAttribute("Swimming") then
 		return nil
 	end
 

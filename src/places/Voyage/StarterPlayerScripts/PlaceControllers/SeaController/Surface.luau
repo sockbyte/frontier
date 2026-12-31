@@ -50,6 +50,7 @@ local AROUND = {
 	Vector2.new(-1, 1),
 }
 local LIFT = Clear.Lift
+local RISE = 4 -- How much sooner the water is as high as the first sheet than it could be clear, coming closer
 local TONES = 64 -- Between deep and shallow water
 local STRAY = 0.05 -- How far holes can be off
 
@@ -87,6 +88,7 @@ local tiles: { Tile } = {}
 local positions: { { Vector3 } } = { {}, {} } -- And how high they are too, for each of the meshes
 local solidDepth = 0
 local depths: { number } = {} -- How shallow it really is at each corner, up to 1
+local shores: { number } = {} -- The same for only what's next to land
 local shallows: { number } = {} -- And how shallow it looks
 local isShallow, isColored = true, false -- Whether it is anywhere, and whether the colors are up to date
 
@@ -110,6 +112,7 @@ local looseOrder: { number } = {} -- The ones that a hole touched since the last
 local states: { number } = {} -- Whether each triangle is in neither (0), the first one (1) or both (2)
 local hiddenTriangles: { number }, isHidden: { boolean } = {}, {}
 local usedVertices = 0
+local version = 0 -- Of the waves
 
 local function getLines(at: number): Lines
 	local near, far = math.round(at / NEAR_STEP) * NEAR_STEP, math.round(at / FAR_STEP) * FAR_STEP
@@ -165,7 +168,8 @@ local function moveNet(camera: Vector3): ()
 	local across, along = xLines, zLines
 	xLines, zLines = getLines(camera.X), getLines(camera.Z)
 
-	local lists: { { any } } = { xs, zs, depths, phases.Swell.Sin, phases.Swell.Cos, phases.Chop.Sin, phases.Chop.Cos }
+	local lists: { { any } } =
+		{ xs, zs, depths, shores, phases.Swell.Sin, phases.Swell.Cos, phases.Chop.Sin, phases.Chop.Cos }
 	local xRuns, zRuns = getRuns(across, xLines), getRuns(along, zLines)
 	local isOldX: { [number]: boolean }, isOldZ: { [number]: boolean } = {}, {}
 	for _, run in xRuns do
@@ -190,8 +194,8 @@ local function moveNet(camera: Vector3): ()
 			isOldZ[i] = true
 		end
 	end
-	xs, zs, depths = lists[1], lists[2], lists[3]
-	phases = { Swell = { Sin = lists[4], Cos = lists[5] }, Chop = { Sin = lists[6], Cos = lists[7] } }
+	xs, zs, depths, shores = lists[1], lists[2], lists[3], lists[4]
+	phases = { Swell = { Sin = lists[5], Cos = lists[6] }, Chop = { Sin = lists[7], Cos = lists[8] } }
 
 	local fresh: { number }, freshX: { number }, freshZ: { number } = {}, {}, {}
 	for z, atZ in zLines.At do
@@ -199,7 +203,7 @@ local function moveNet(camera: Vector3): ()
 			if not (isOldX[x] and isOldZ[z]) then
 				local i = (z - 1) * count + x
 				xs[i], zs[i] = getPlace(atX, atZ)
-				depths[i] = Shallows.GetShallowness(xs[i], zs[i])
+				depths[i], shores[i] = Shallows.GetShallowness(xs[i], zs[i])
 				table.insert(fresh, i)
 				table.insert(freshX, xs[i])
 				table.insert(freshZ, zs[i])
@@ -390,15 +394,16 @@ local function findClear(camera: Vector3, eye: Vector3, look: Vector3): ()
 			local swell, solid = swells[i], solids[i].Y - solidDepth
 			local offset = swell - eye
 			local distance, above = offset.Magnitude, -offset.Y
-			local clarity, height, entry = 0, solid, 0
+			local clarity, rise, entry = 0, shores[i], 0 -- Land comes up higher than the solid layer
 			if distance < CLEAR_REACH then
-				clarity = Clear.GetClarity(distance, above)
-				height += math.max(swell.Y - solid, 0) * clarity
+				local fade
+				clarity, fade = Clear.GetClarity(distance, above)
+				rise = math.max(rise, math.min(fade * RISE, 1)) -- However clear it is, or it'd be below whoever swims in it
 			else
 				entry = distance * math.min(math.max(above, 0) / math.max(eye.Y - solid, 0.01), 1)
 			end
 			distances[i], clarities[i], entries[i] = distance, clarity, entry
-			clearCorners[i] = Vector3.new(swell.X, height + LIFT, swell.Z)
+			clearCorners[i] = Vector3.new(swell.X, solid + math.max(swell.Y - solid, 0) * rise + LIFT, swell.Z)
 			clearTicks[i] = tick
 			isSeen[i] = distance < SURE_REACH or look:Dot(offset) > distance * SURE_ANGLE
 		end
@@ -702,7 +707,7 @@ end
 -- For when it's no longer as shallow as it was.
 function Surface.Recolor(): ()
 	for i, x in xs do
-		depths[i] = Shallows.GetShallowness(x, zs[i])
+		depths[i], shores[i] = Shallows.GetShallowness(x, zs[i])
 	end
 	isColored = false
 end
@@ -740,6 +745,9 @@ function Surface.Update(
 	end
 	if not isColored then
 		color(camera - middle)
+	end
+	if version ~= Waves.Version then
+		version, phases = Waves.Version, Waves.GetPhases(xs, zs)
 	end
 
 	local isCut = isMoved or isStale(holes)

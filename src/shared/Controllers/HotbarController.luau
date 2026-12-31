@@ -114,7 +114,9 @@ local function press(index: number): ()
 		return
 	end
 	if index <= TOOL_SLOTS then
-		useTool(index)
+		if not player:GetAttribute("Swimming") then
+			useTool(index)
+		end
 	elseif index == TOOL_SLOTS + 1 then
 		BackpackController:Toggle()
 	else

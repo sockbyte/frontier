@@ -253,17 +253,17 @@ function Shallows.Move(drift: Vector3): ()
 	end
 end
 
--- How shallow the water is at a point, up to 1.
-function Shallows.GetShallowness(x: number, z: number): number
+-- How shallow the water is at a point, up to 1, and the same for only what's as shallow as at a shore.
+function Shallows.GetShallowness(x: number, z: number): (number, number)
 	x = x / SQUARE - first.X
 	z = z / SQUARE - first.Y
 	if x < 0 or z < 0 or x >= columns - 1 or z >= rows - 1 then
-		return 0
+		return 0, 0
 	end
 	local index, u, v = z // 1 * columns + x // 1 + 1, x % 1, z % 1
 	local depth = (depths[index] * (1 - u) + depths[index + 1] * u) * (1 - v)
 		+ (depths[index + columns] * (1 - u) + depths[index + columns + 1] * u) * v
-	return 1 - smooth(DEFS.Dock * 0.5, DEFS.Fade, depth)
+	return 1 - smooth(DEFS.Dock * 0.5, DEFS.Fade, depth), 1 - smooth(DEFS.Shore * 2, DEFS.Shore * 4, depth)
 end
 
 return Shallows

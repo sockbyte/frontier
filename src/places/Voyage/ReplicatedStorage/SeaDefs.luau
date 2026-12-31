@@ -35,6 +35,8 @@ return {
 		From = 12, -- How far from the camera it starts to get solid, in studs
 		Reach = 60, -- And where it is
 		Clearest = { 0.64, 0.7, 0.76, 0.82, 0.87 }, -- How see-through it gets, by how many sheets show
+		Low = 3.5, -- How high above it you have to be to see into it at all
+		High = 10, -- And as well as possible, which is less than from a deck
 		Mirror = 3, -- Lower hides more of what's in it when you don't look straight down. Real water has 5.
 		Loss = Vector3.new(0.05, 0.016, 0.007), -- How fast what's in it loses red, green and blue with depth
 		Layers = { -- They go to dark blue for the same reason. Only the last one is really there (see Underwater).
@@ -66,12 +68,20 @@ return {
 		Top = { Depth = 6.5, Size = 0.13 }, -- Below any hull
 		Bottom = { Depth = 34, Size = 0.45 },
 	},
-	Shafts = { -- Of sunlight in there
-		Count = 28,
-		Strength = 0.9, -- When seen from the side
-		Color = getTone(-0.02, 0.4, 2),
-		Width = 1.9,
-		Depth = 34,
+	Under = { -- What it's like when the camera is in it
+		Reach = 130, -- How far you can see
+		Ahead = getTone(0.022, 1.36, 1.16), -- The haze, by which way you look. The surface goes over into it.
+		Above = getTone(0.018, 1.3, 1.28),
+		Below = getTone(0.034, 1.42, 0.95),
+		Gloom = getTone(0.04, 1.45, 0.16), -- What it gets darker with the further down you look
+		Gloominess = 0.42, -- And how much
+		Dark = 60, -- How deep it's about as dark as it gets
+		Tint = Color3.fromRGB(205, 240, 245), -- Of what's close
+		Shade = Color3.fromRGB(18, 42, 56), -- The light in the shade
+		Sky = getTone(-0.02, 0.5, 1.6), -- Through the window overhead
+		Clearness = 0.5, -- Of that
+		Rim = getTone(0.005, 1.25, 1.14), -- Where that ends, and in the ripples there
+		Mirror = 0.72, -- How bright the surface right around it is compared to the haze, as it mirrors the deep
 	},
 
 	-- The lengths don't fit in each other, so it never repeats. There can be up to three of each.
@@ -86,5 +96,6 @@ return {
 	States = {
 		Calm = Vector2.new(1, 1),
 		Harbor = Vector2.new(0.4, 0.5),
+		Storm = Vector2.new(2.6, 2), -- Only for testing so far
 	} :: { [string]: Vector2 },
 }
