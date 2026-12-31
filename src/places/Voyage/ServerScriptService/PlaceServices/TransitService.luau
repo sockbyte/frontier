@@ -30,7 +30,7 @@ local VoyageService = require(Services:WaitForChild("VoyageService"))
 local TRANSIT_DISTANCE = 10000 -- From the island's center
 local APPROACH_DISTANCE = 500 -- How far a ship sails to its dock
 local DOCK_TIME = 20
-local SHIP_HEIGHT = 1 -- The sea is at 0
+local SHIP_HEIGHT = 4.5 -- Keeps the hold above the sea, which is at 0
 
 local TransitService = {}
 

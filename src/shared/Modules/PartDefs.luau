@@ -1,13 +1,20 @@
 --!strict
 type PartDef = {
 	Name: string,
-	Size: Vector2, -- Footprint in grid squares. Pieces with no depth sit on the edges between squares.
 	Cost: { [string]: number }, -- Building materials
-	IsFloor: boolean?,
-	IsStairs: boolean?, -- Leaves an opening in the floor above
-	IsRoof: boolean?, -- Can go on top of the highest floor's walls, and nothing goes on it
-	IsColumn: boolean?, -- Holds up tiles and roofs above it
+	Area: number?, -- How many square studs the cost covers, for what's drawn
 	Slots: number?, -- How many stacks of Minor items it stores
+
+	-- How it's placed, which is one of these. All in studs.
+	Size: Vector2?, -- Put down, with this footprint
+	Drawn: ("Line" | "Area")?, -- From one corner of the grid to another
+	Opening: Vector2?, -- Cut into a wall, this wide and high
+
+	Heights: { number }?, -- For what's drawn, starting with the usual one. Floors with a height are slopes.
+	IsTriangle: boolean?, -- Half of what's drawn. Walls rise from where they start, floors are cut from corner to corner.
+	IsColumn: boolean?, -- Holds up floors, like a wall
+	IsStairs: boolean?, -- Leaves an opening in the floor above
+	IsDoor: boolean?, -- Always at the bottom of its wall
 
 	-- Where the build menu shows it, set by addSection
 	Tab: string?,
@@ -28,32 +35,27 @@ end
 
 -- What players can build, in the build menu's order. Names are saved on players and
 -- shared with ItemDefs, so never rename, remove or reuse one. Costs are placeholders.
-addSection("Wood", "Building", {
-	{ Name = "Wall", Size = Vector2.new(1, 0), Cost = { Wood = 1 } },
-	{ Name = "Door", Size = Vector2.new(2, 0), Cost = { Wood = 2 } },
-	{ Name = "Floor", Size = Vector2.new(1, 1), Cost = { Wood = 1 }, IsFloor = true },
-	{ Name = "Stairs", Size = Vector2.new(1, 3), Cost = { Wood = 3 }, IsStairs = true },
+addSection("Wood", "Walls", {
+	{ Name = "Wall", Cost = { Wood = 1 }, Area = 27, Drawn = "Line", Heights = { 9, 6, 3 } },
+	{ Name = "Wedge", Cost = { Wood = 1 }, Area = 27, Drawn = "Line", Heights = { 9, 6, 3 }, IsTriangle = true },
+	{ Name = "Door", Cost = { Wood = 1 }, Opening = Vector2.new(4, 6), IsDoor = true },
 })
-addSection("Wood", "Roofs", {
-	{ Name = "Roof", Size = Vector2.new(1, 1), Cost = { Wood = 1 }, IsRoof = true },
-	{ Name = "RoofSlope", Size = Vector2.new(1, 1), Cost = { Wood = 1 }, IsRoof = true },
+addSection("Wood", "Windows", {
+	{ Name = "SmallWindow", Cost = { Wood = 1 }, Opening = Vector2.new(2, 2) },
+	{ Name = "WideWindow", Cost = { Wood = 1 }, Opening = Vector2.new(4, 2) },
+	{ Name = "TallWindow", Cost = { Wood = 1 }, Opening = Vector2.new(2, 4) },
+	{ Name = "LargeWindow", Cost = { Wood = 2 }, Opening = Vector2.new(4, 4) },
+})
+addSection("Wood", "Floors", {
+	{ Name = "Floor", Cost = { Wood = 1 }, Area = 9, Drawn = "Area", Heights = { 0, 3, 6, 9 } },
+	{ Name = "TriangleFloor", Cost = { Wood = 1 }, Area = 9, Drawn = "Area", IsTriangle = true },
+	{ Name = "Stairs", Cost = { Wood = 3 }, Size = Vector2.new(3, 9), IsStairs = true },
 })
 addSection("Wood", "Furniture", {
-	{ Name = "Chest", Size = Vector2.new(2, 1), Cost = { Wood = 3 }, Slots = 12 },
-})
-addSection("Structure", "Windows", {
-	{ Name = "Window", Size = Vector2.new(1, 0), Cost = { Wood = 1 } },
-	{ Name = "ReinforcedWindow", Size = Vector2.new(1, 0), Cost = { Wood = 2 } },
-	{ Name = "SteelWindow", Size = Vector2.new(1, 0), Cost = { Wood = 3 } },
-	{ Name = "EdgelessGlass", Size = Vector2.new(1, 0), Cost = { Wood = 3 } },
-	{ Name = "EdgelessGlassSlope", Size = Vector2.new(1, 0), Cost = { Wood = 2 } },
-	{ Name = "SmallEdgelessGlass", Size = Vector2.new(1, 0), Cost = { Wood = 2 } },
-	{ Name = "LargeEdgelessGlass", Size = Vector2.new(2, 0), Cost = { Wood = 5 } },
+	{ Name = "Chest", Cost = { Wood = 3 }, Size = Vector2.new(6, 3), Slots = 12 },
 })
 addSection("Structure", "Structure", {
-	{ Name = "Truss", Size = Vector2.new(1, 1), Cost = { Wood = 2 }, IsColumn = true },
-	{ Name = "SteelBeam", Size = Vector2.new(2, 0), Cost = { Wood = 3 } },
-	{ Name = "LargeSteelBeam", Size = Vector2.new(4, 0), Cost = { Wood = 5 } },
+	{ Name = "Truss", Cost = { Wood = 2 }, Size = Vector2.new(2, 2), IsColumn = true },
 })
 
 return PartDefs

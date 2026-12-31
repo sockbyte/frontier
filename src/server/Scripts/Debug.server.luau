@@ -18,44 +18,35 @@ if game:GetService("RunService"):IsStudio() then
 	local InventoryService = require(game:GetService("ServerScriptService").Services.InventoryService)
 	local ShipService = require(game:GetService("ServerScriptService").Services.ShipService)
 
-	-- A two-floor cabin with stairs and a roof, 4 squares wide and 5 long, between the mast and the wheel
+	-- A two-floor cabin with a door, windows, stairs and a roof, between the hatch and the wheel
 	local function buildCabin(player: Player)
-		local function place(name: string, x: number, y: number, f: number, r: number)
-			if not ShipService:PlacePart(player, { N = name, X = x, Y = y + 5, F = f, R = r }) then
-				warn(`Couldn't place {name} at {x}, {y} on floor {f}`)
+		local function place(part: Grid.Part)
+			if not ShipService:PlacePart(player, part) then
+				warn(`Couldn't place {Grid.GetKey(part)}`)
 			end
 		end
+		local function wall(x: number, y: number, x2: number, y2: number, f: number, opening: Grid.Opening)
+			local part = Grid.Draw("Wall", Vector2.new(x, y), Vector2.new(x2, y2), f, 9, 0)
+			part.Openings = { opening }
+			place(part)
+		end
+		local function floor(x: number, y: number, x2: number, y2: number, f: number, height: number, rotation: number)
+			place(Grid.Draw("Floor", Vector2.new(x, y), Vector2.new(x2, y2), f, height, rotation))
+		end
 
-		place("Stairs", 5, 4, 1, 0)
-		place("Chest", 2, 4, 1, 1)
 		for f = 1, 2 do
 			if f == 2 then
-				for y = 3, 7 do
-					for x = 2, 5 do
-						if x ~= 5 or y < 4 or y > 6 then -- The stairs' opening
-							place("Floor", x, y, 2, 0)
-						end
-					end
-				end
+				floor(-5, 16, 2, 27, 2, 0, 0)
+				floor(2, 25, 5, 27, 2, 0, 0)
 			end
-
-			for x = 2, 5 do
-				place(if x % 2 == 0 then "Wall" else "Window", x, 3, f, 0)
-			end
-			for y = 3, 7 do
-				place(if y == 5 then "Window" else "Wall", 2, y, f, 1)
-				place("Wall", 6, y, f, 1)
-			end
-			place("Wall", 2, 8, f, 0)
-			place("Door", 3, 8, f, 0)
-			place("Wall", 5, 8, f, 0)
+			wall(-5, 16, 5, 16, f, if f == 1 then { N = "Door", X = 3, Y = 0 } else { N = "LargeWindow", X = 3, Y = 3 })
+			wall(-5, 27, 5, 27, f, { N = "WideWindow", X = 3, Y = 4 })
+			wall(-5, 16, -5, 27, f, { N = "TallWindow", X = 3, Y = 3 })
+			wall(5, 16, 5, 27, f, { N = "SmallWindow", X = 3, Y = 4 })
 		end
-		for y = 3, 7 do
-			place("RoofSlope", 2, y, 3, 1)
-			place("Roof", 3, y, 3, 0)
-			place("Roof", 4, y, 3, 0)
-			place("RoofSlope", 5, y, 3, 3)
-		end
+		place({ N = "Stairs", X = 2, Y = 16, F = 1, R = 0 })
+		floor(-5, 16, 0, 27, 3, 3, 1)
+		floor(0, 16, 5, 27, 3, 3, 3)
 	end
 
 	VoyageNetworking.DebugBuild:Connect(function(player, name)
@@ -66,10 +57,10 @@ if game:GetService("RunService"):IsStudio() then
 				InventoryService:Add(player, name)
 			end
 		elseif name == "Clear" then
-			-- Tiles last, as they can't be removed from under things
+			-- Floors last, as they can't be removed from under things
 			local parts = table.clone(PlayerDataService:Get(player, "Ship").Parts)
 			table.sort(parts, function(a, b)
-				return a.N ~= "Floor" and b.N == "Floor"
+				return not a.N:find("Floor") and b.N:find("Floor") ~= nil
 			end)
 			for _, part in parts do
 				ShipService:RemovePart(player, Grid.GetKey(part))
@@ -82,7 +73,7 @@ if game:GetService("RunService"):IsStudio() then
 		elseif name == "Board" then
 			local ship = ShipService:Get(player.UserId)
 			if ship then
-				player.Character:PivotTo(ship:GetPivot() * CFrame.new(0, 6, 15))
+				player.Character:PivotTo(ship:GetPivot() * CFrame.new(5, 5, 8))
 			end
 		else
 			local space = Grid.FindSpace(PlayerDataService:Get(player, "Ship"), name)

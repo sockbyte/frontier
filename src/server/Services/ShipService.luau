@@ -54,9 +54,9 @@ local function attach(ship: Model, model: PVInstance, offset: CFrame): ()
 end
 
 local function addPart(ship: Model, data: Grid.Ship, part: Grid.Part): ()
-	local model = PartModels.Create(part.N)
+	local model = PartModels.CreatePart(data, part)
 	model.Name = Grid.GetKey(part)
-	attach(ship, model, Grid.GetOffset(data, part))
+	attach(ship, model, model:GetPivot())
 
 	local def = PartDefs[part.N]
 	if def and def.Slots then
@@ -95,6 +95,16 @@ local function buildHull(class: string): Model
 	return ship
 end
 
+-- Puts the materials a player carries on a ship.
+local function storeHeld(player: Player, captainId: number): ()
+	local captain = Players:GetPlayerByUserId(captainId) -- They may have rejoined since it spawned
+	local held, count = Carry.Get(player)
+	local materials = held and ItemDefs[held].Materials
+	if captain and materials and ShipService:AddMaterials(captain, materials, count) then
+		CarryService:Take(player)
+	end
+end
+
 function ShipService:Get(captainId: number): Model?
 	return Ships.Get(captainId)
 end
@@ -110,14 +120,12 @@ function ShipService:Spawn(captain: Player, cframe: CFrame): Model
 	end
 	showMaterials(ship, data.Materials)
 
+	-- Without anything to put on it, it opens a menu instead (see BackpackController)
 	local captainId = captain.UserId
-	Util.createItemPrompt(ship:FindFirstChild("Hold") :: BasePart).Triggered:Connect(function(player: Player)
-		local owner = Players:GetPlayerByUserId(captainId) -- They may have rejoined since
-		local held, count = Carry.Get(player)
-		local materials = held and ItemDefs[held].Materials
-		if owner and materials and ShipService:AddMaterials(owner, materials, count) then
-			CarryService:Take(player)
-		end
+	local prompt = Util.createPrompt(ship:FindFirstChild("Hold") :: BasePart)
+	prompt:AddTag("ChestPrompt")
+	prompt.Triggered:Connect(function(player: Player)
+		storeHeld(player, captainId)
 	end)
 
 	ship:PivotTo(cframe)
@@ -167,7 +175,7 @@ function ShipService:Sail(ship: Model, goal: CFrame, duration: number): ()
 	deck.Anchored = false
 	-- Building resets the owner, and a player getting the ship would throw everyone off
 	local keepingOwner = RunService.Heartbeat:Connect(function()
-		if deck:GetNetworkOwnershipAuto() then
+		if deck:IsDescendantOf(workspace) and deck:GetNetworkOwnershipAuto() then
 			deck:SetNetworkOwner(nil)
 		end
 	end)
@@ -211,7 +219,7 @@ end
 -- Only takes the part's cost from the ship if `isPaid`.
 function ShipService:PlacePart(captain: Player, part: Grid.Part, isPaid: boolean?): boolean
 	local data = PlayerDataService:Get(captain, "Ship") :: Grid.Ship?
-	if not data or not Grid.CanPlace(data, part) or (isPaid and not Grid.CanAfford(data, part.N)) then
+	if not data or not Grid.CanPlace(data, part) or (isPaid and not Grid.CanAfford(data, Grid.GetCost(part))) then
 		return false
 	end
 
@@ -222,7 +230,7 @@ function ShipService:PlacePart(captain: Player, part: Grid.Part, isPaid: boolean
 	local new = Util.deepcopy(data)
 	table.insert(new.Parts, part)
 	if isPaid then
-		addMaterials(new, PartDefs[part.N].Cost, -1)
+		addMaterials(new, Grid.GetCost(part), -1)
 	end
 	save(captain, new)
 
@@ -269,7 +277,7 @@ function ShipService:RemovePart(captain: Player, key: string): Grid.Part?
 	local new = Util.deepcopy(data)
 	table.remove(new.Parts, table.find(data.Parts, part))
 	if PartDefs[part.N] then
-		addMaterials(new, PartDefs[part.N].Cost, 1)
+		addMaterials(new, Grid.GetCost(part), 1)
 	end
 	save(captain, new)
 
@@ -279,6 +287,57 @@ function ShipService:RemovePart(captain: Player, key: string): Grid.Part?
 		showMaterials(ship, new.Materials)
 	end
 	return part
+end
+
+-- Changes a wall's doors and windows, and takes or refunds the difference.
+local function setOpenings(captain: Player, data: Grid.Ship, wall: Grid.Part, openings: { Grid.Opening }): ()
+	local new, changed = Util.deepcopy(data), table.clone(wall)
+	changed.Openings = openings
+	new.Parts[table.find(data.Parts, wall) :: number] = changed
+	addMaterials(new, Grid.GetCost(wall), 1)
+	addMaterials(new, Grid.GetCost(changed), -1)
+	save(captain, new)
+
+	local ship = ShipService:Get(captain.UserId)
+	if ship then
+		(ship:FindFirstChild(Grid.GetKey(wall)) :: Instance):Destroy()
+		addPart(ship, new, changed)
+		showMaterials(ship, new.Materials)
+	end
+end
+
+-- Cuts a door or window into the wall with this key.
+function ShipService:AddOpening(captain: Player, key: string, opening: Grid.Opening): boolean
+	local data = PlayerDataService:Get(captain, "Ship") :: Grid.Ship?
+	local wall = data and Grid.FindPart(data, key)
+	if
+		not data
+		or not wall
+		or not Grid.CanOpen(wall, opening)
+		or not Grid.CanAfford(data, PartDefs[opening.N].Cost)
+	then
+		return false
+	end
+
+	local openings = table.clone(wall.Openings or {})
+	table.insert(openings, opening)
+	setOpenings(captain, data, wall, openings)
+	return true
+end
+
+-- Fills up the door or window here.
+function ShipService:RemoveOpening(captain: Player, key: string, x: number, y: number): boolean
+	local data = PlayerDataService:Get(captain, "Ship") :: Grid.Ship?
+	local wall = data and Grid.FindPart(data, key)
+	local index = wall and Grid.FindOpening(wall, x, y)
+	if not data or not wall or not index then
+		return false
+	end
+
+	local openings = table.clone(wall.Openings :: { Grid.Opening })
+	table.remove(openings, index)
+	setOpenings(captain, data, wall, openings)
+	return true
 end
 
 -- Lets a player build on the captain's ship, or stops them.
@@ -389,6 +448,27 @@ function ShipService:TakeLoot(captain: Player, sold: { Grid.Stack }, key: string
 	end
 	if #sold > before then
 		save(captain, new)
+	end
+end
+
+-- Materials go to the hold by themselves when their carrier comes aboard their crew's ship.
+-- They can still be taken back out there.
+function ShipService:Start(): ()
+	local aboard: { [Player]: number? } = {}
+	Players.PlayerRemoving:Connect(function(player: Player)
+		aboard[player] = nil
+	end)
+	while true do
+		for _, player in Players:GetPlayers() do
+			local captainId = Ships.GetAboard(player)
+			if captainId ~= aboard[player] then
+				aboard[player] = captainId
+				if captainId and captainId == Ships.GetCaptainId(player) then
+					storeHeld(player, captainId)
+				end
+			end
+		end
+		task.wait(0.25)
 	end
 end
 

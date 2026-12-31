@@ -28,6 +28,8 @@ local BuildMenu = require(script:WaitForChild("BuildMenu"))
 local Preview = require(script:WaitForChild("Preview"))
 
 local REACH = 500
+local MARGIN = 3 -- How far past the ship's sides the pointer still counts
+local CLICK_TIME = 0.25 -- Holding the right button longer turns the camera
 
 local peek = Fusion.peek :: (any) -> any -- Its own type trips up the checker
 
@@ -41,6 +43,8 @@ local state: BuildMenu.State = {
 	IsBuilding = scope:Value(false),
 	Selected = scope:Value(nil :: string?),
 	Floor = scope:Value(1),
+	Height = scope:Value(1),
+	Cost = scope:Value(nil :: number?),
 	Crew = scope:Value({} :: { number }),
 }
 
@@ -51,8 +55,8 @@ local captainId: number? = nil -- Whose ship they're on
 local pointer = Vector2.zero -- In the viewport
 local rotation = 0
 local moving: string? = nil -- The key of the item being moved
-local target: Grid.Part? = nil -- The ghost, or the part under the pointer without one
-local isAllowed = false -- Whether clicking the target would do something
+local drawingFrom: Vector2? = nil -- The corner a wall or floor starts at
+local act: (() -> ())? = nil -- What a click does right now
 
 local function send(request: any, ...: any): ()
 	request:Fire(...):catch(function() end) -- Nothing changes if it's refused
@@ -73,8 +77,16 @@ local function getHeld(): string?
 end
 
 local function setFloor(floor: number): ()
+	drawingFrom = nil
 	state.Floor:set(floor)
-	Preview.SetFloor(floor)
+	Preview.ShowGrid(Ships.Get(captainId :: number) :: Model, (peek(state.Ship) :: Grid.Ship).Class, floor)
+end
+
+-- The floor the player is on.
+local function getFloor(ship: Model, class: string): number
+	local deck, character = ship.PrimaryPart :: BasePart, player.Character :: Model
+	local height = deck.CFrame:PointToObjectSpace(character:GetPivot().Position).Y - deck.Size.Y / 2
+	return math.clamp(math.floor(height / Grid.FloorHeight) + 1, 0, ShipDefs[class].Floors)
 end
 
 local function stop(): ()
@@ -91,22 +103,19 @@ function BuildController:Toggle(): ()
 		return
 	end
 
-	local ship, data = Ships.Get(captainId :: number) :: Model, peek(state.Ship) :: Grid.Ship
 	local character = player.Character :: Model
-	local deck = ship.PrimaryPart :: BasePart
-	local height = deck.CFrame:PointToObjectSpace(character:GetPivot().Position).Y - deck.Size.Y / 2
 	(character:FindFirstChildOfClass("Humanoid") :: Humanoid):UnequipTools() -- Or clicking would swing them
 
-	moving, target, rotation = nil, nil, 0
+	moving, act, rotation = nil, nil, 0
 	state.Selected:set(nil)
 	UI.Menu:set("Build")
 	state.IsBuilding:set(true)
-	Preview.Start(ship, data.Class)
-	setFloor(math.clamp(math.floor(height / Grid.FloorHeight) + 1, 1, ShipDefs[data.Class].Floors))
+	setFloor(getFloor(Ships.Get(captainId :: number) :: Model, (peek(state.Ship) :: Grid.Ship).Class))
 end
 
 local function select(name: string): ()
-	moving = nil
+	moving, drawingFrom = nil, nil
+	state.Height:set(1)
 	state.Selected:set(if peek(state.Selected) == name then nil else name)
 end
 
@@ -114,63 +123,176 @@ local function rotate(): ()
 	rotation = (rotation + 1) % 4
 end
 
--- Goes one past the highest floor, for its roof.
-local function nextFloor(): ()
-	if peek(state.IsBuilding) then
-		setFloor(peek(state.Floor) % (ShipDefs[(peek(state.Ship) :: Grid.Ship).Class].Floors + 1) + 1)
+local function nextHeight(): ()
+	local def = PartDefs[peek(state.Selected) or ""]
+	if def and def.Heights then
+		state.Height:set(peek(state.Height) % #def.Heights + 1)
 	end
 end
 
+-- Goes one past the highest floor, for its roof, and then down to the hold.
+local function nextFloor(): ()
+	if peek(state.IsBuilding) then
+		setFloor((peek(state.Floor) + 1) % (ShipDefs[(peek(state.Ship) :: Grid.Ship).Class].Floors + 2))
+	end
+end
+
+-- Where the center of the deck's surface is.
+local function getSurface(ship: Model): CFrame
+	local deck = ship.PrimaryPart :: BasePart
+	return deck.CFrame * CFrame.new(0, deck.Size.Y / 2, 0)
+end
+
 -- Where the pointer meets the current floor, relative to the center of the deck's surface.
-local function getPoint(ray: Ray, deck: BasePart): Vector3?
-	local height = (peek(state.Floor) - 1) * Grid.FloorHeight
-	local surface = deck.CFrame * CFrame.new(0, deck.Size.Y / 2 + height, 0)
+local function getPoint(ray: Ray, ship: Model, class: string): Vector3?
+	local surface = getSurface(ship) * CFrame.new(0, Grid.GetFloorOffset(class, peek(state.Floor)), 0)
 	local origin, direction = surface:PointToObjectSpace(ray.Origin), surface:VectorToObjectSpace(ray.Direction)
 	local distance = -origin.Y / direction.Y
-	local point, half = origin + direction * distance, deck.Size / 2
+	local point = origin + direction * distance
+	local half = (ship.PrimaryPart :: BasePart).Size / 2 + Vector3.one * MARGIN
 	return if distance > 0 and math.abs(point.X) <= half.X and math.abs(point.Z) <= half.Z then point else nil
 end
 
-local function getHovered(ray: Ray): Model?
+-- What's under the pointer, and where.
+local function getHovered(ray: Ray, ship: Model, data: Grid.Ship): (Grid.Part?, RaycastResult?)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = Preview.GetVisible()
+	params.FilterDescendantsInstances = Preview.GetVisible(ship)
 	local hit = workspace:Raycast(ray.Origin, ray.Direction * REACH, params)
-	return hit and hit.Instance.Parent :: Model
+	return hit and Grid.FindPart(data, (hit.Instance.Parent :: Instance).Name), hit
 end
 
-local function updateTarget(ship: Model, data: Grid.Ship): ()
+-- These show what clicking would do, and return it if it's allowed.
+
+local function aimThing(ship: Model, data: Grid.Ship, ray: Ray, name: string): (() -> ())?
+	local moved = if moving then Grid.FindPart(data, moving) else nil
+	local point = getPoint(ray, ship, data.Class)
+	if not point then
+		Preview.Clear()
+		return nil
+	end
+
+	local part = Grid.Snap(name, point, peek(state.Floor), rotation)
+	local isAllowed = Grid.CanPlace(if moved then Grid.Without(data, moved) else data, part)
+		and (PartDefs[name] == nil or Grid.CanAfford(data, Grid.GetCost(part)))
+	Preview.ShowPart(ship, data, part, isAllowed)
+	return if isAllowed
+		then function()
+			if moving then
+				send(BuildNetworking.Move, moving, part.X, part.Y, part.F, part.R)
+				moving = nil
+			else
+				send(BuildNetworking.Place, name, part.X, part.Y, part.F, part.R)
+			end
+		end
+		else nil
+end
+
+-- Walls go on from where the last one ended, until they click there again.
+local function aimDrawing(ship: Model, data: Grid.Ship, ray: Ray, name: string): (() -> ())?
+	local point = getPoint(ray, ship, data.Class)
+	if not point then
+		Preview.Clear()
+		return nil
+	end
+
+	local def, floor, from = PartDefs[name], peek(state.Floor), drawingFrom
+	local corner = Grid.SnapCorner(data, point, floor)
+	if not from or from == corner then
+		Preview.ShowCorner(ship, data.Class, corner, floor)
+		return function()
+			drawingFrom = if from then nil else corner
+		end
+	end
+
+	local height = if def.Heights then def.Heights[peek(state.Height)] else 0
+	local part = Grid.Draw(name, from, corner, floor, height, rotation)
+	local isAllowed = Grid.CanPlace(data, part) and Grid.CanAfford(data, Grid.GetCost(part))
+	Preview.ShowPart(ship, data, part, isAllowed)
+	state.Cost:set(Grid.GetCost(part).Wood)
+	return if isAllowed
+		then function()
+			send(BuildNetworking.Draw, name, from.X, from.Y, corner.X, corner.Y, floor, height, rotation)
+			drawingFrom = if def.Drawn == "Line" then corner else nil
+		end
+		else nil
+end
+
+local function aimOpening(ship: Model, data: Grid.Ship, ray: Ray, name: string): (() -> ())?
+	local wall, hit = getHovered(ray, ship, data)
+	local def = wall and PartDefs[wall.N]
+	if not wall or not hit or not def or def.Drawn ~= "Line" then
+		Preview.Clear()
+		return nil
+	end
+
+	local offset = getSurface(ship) * Grid.GetOffset(data, wall)
+	local opening = Grid.SnapOpening(name, wall, offset:PointToObjectSpace(hit.Position))
+	local isAllowed = Grid.CanOpen(wall, opening) and Grid.CanAfford(data, PartDefs[name].Cost)
+	Preview.ShowOpening(ship, data, wall, opening, isAllowed)
+	return if isAllowed
+		then function()
+			send(BuildNetworking.AddOpening, Grid.GetKey(wall), name, opening.X, opening.Y)
+		end
+		else nil
+end
+
+local function aimRemove(ship: Model, data: Grid.Ship, ray: Ray): (() -> ())?
+	local part, hit = getHovered(ray, ship, data)
+	if part and hit then
+		local key, index = Grid.GetKey(part), hit.Instance:GetAttribute("Opening") :: number?
+		local opening = index and part.Openings and part.Openings[index]
+		if opening then
+			Preview.ShowOpening(ship, data, part, opening, false)
+			return function()
+				send(BuildNetworking.RemoveOpening, key, opening.X, opening.Y)
+			end
+		elseif PartDefs[part.N] and Grid.CanRemove(data, part) then
+			Preview.Highlight(ship:FindFirstChild(key) :: Model, false)
+			return function()
+				send(BuildNetworking.Remove, key)
+			end
+		end
+	end
+	Preview.Clear()
+	return nil
+end
+
+local function aimMove(ship: Model, data: Grid.Ship, ray: Ray): (() -> ())?
+	local part = getHovered(ray, ship, data)
+	if part and ItemDefs[part.N] then
+		local key = Grid.GetKey(part)
+		Preview.Highlight(ship:FindFirstChild(key) :: Model, true)
+		return function()
+			moving, rotation = key, part.R
+		end
+	end
+	Preview.Clear()
+	return nil
+end
+
+local function aim(ship: Model, data: Grid.Ship): (() -> ())?
 	local held, selected = getHeld(), peek(state.Selected)
 	local moved = if moving and not held then Grid.FindPart(data, moving) else nil
 	if not moved then
 		moving = nil
 	end
+	state.Cost:set(nil)
 
 	local ray = workspace.CurrentCamera:ViewportPointToRay(pointer.X, pointer.Y)
-	local isRemoving = selected == BuildMenu.Remove
-	local name = held or (moved and moved.N) or (if isRemoving then nil else selected)
-	if name then
-		local point = getPoint(ray, ship.PrimaryPart :: BasePart)
-		if point then
-			local part = Grid.Snap(data, name, point, peek(state.Floor), rotation)
-			target = part
-			isAllowed = Grid.CanPlace(if moved then Grid.Without(data, moved) else data, part)
-				and Grid.CanAfford(data, name)
-			Preview.ShowGhost(data, part, isAllowed)
-			return
-		end
-		target = nil
-	else
-		local model = getHovered(ray)
-		local part = model and Grid.FindPart(data, model.Name)
-		if part and (if isRemoving then PartDefs[part.N] and Grid.CanRemove(data, part) else ItemDefs[part.N]) then
-			target, isAllowed = part, true
-			Preview.Highlight(model, not isRemoving)
-			return
-		end
-		target = nil
+	local name = held or (moved and moved.N) or selected
+	if not name then
+		return aimMove(ship, data, ray)
+	elseif name == BuildMenu.Remove then
+		return aimRemove(ship, data, ray)
 	end
-	Preview.Highlight(nil, false)
+
+	local def = PartDefs[name]
+	local aimAt: (Model, Grid.Ship, Ray, string) -> (() -> ())? = if def and def.Drawn
+		then aimDrawing
+		elseif def and def.Opening then aimOpening
+		else aimThing
+	return aimAt(ship, data, ray, name)
 end
 
 local function update(): ()
@@ -195,31 +317,23 @@ local function update(): ()
 			else "You can't build on this ship"
 	)
 
-	if peek(state.IsBuilding) then
-		if not peek(BuildController.Problem) then
-			updateTarget(Ships.Get(aboard :: number) :: Model, data :: Grid.Ship)
-		else
-			stop()
-		end
+	if peek(state.IsBuilding) and peek(BuildController.Problem) then
+		stop()
+	end
+	local ship = aboard and Ships.Get(aboard)
+	if ship and data and peek(state.IsBuilding) then
+		Preview.ShowFloors(ship, peek(state.Floor))
+		act = aim(ship, data)
+	else
+		act = nil
+		Preview.ShowFloors(ship, if ship and data and getFloor(ship, data.Class) == 0 then 0 else math.huge)
 	end
 end
 
 local function click(): ()
 	update() -- A tap points somewhere new
-	local part = target
-	if not peek(state.IsBuilding) or not part or not isAllowed then
-		return
-	end
-
-	if moving then
-		send(BuildNetworking.Move, moving, part.X, part.Y, part.F, part.R)
-		moving = nil
-	elseif getHeld() or PartDefs[peek(state.Selected) or ""] then
-		send(BuildNetworking.Place, part.N, part.X, part.Y, part.F, part.R)
-	elseif peek(state.Selected) == BuildMenu.Remove then
-		send(BuildNetworking.Remove, Grid.GetKey(part))
-	else
-		moving, rotation = Grid.GetKey(part), part.R
+	if act then
+		act()
 	end
 end
 
@@ -243,6 +357,7 @@ function BuildController:Start(): ()
 	BuildMenu.Create(scope, state, {
 		Select = select,
 		Rotate = rotate,
+		NextHeight = nextHeight,
 		NextFloor = nextFloor,
 		SetBuilder = function(userId: number, canBuild: boolean)
 			send(BuildNetworking.SetBuilder, userId, canBuild)
@@ -252,6 +367,7 @@ function BuildController:Start(): ()
 	local context = Instance.new("InputContext")
 	context.Name = "Build"
 	Util.createAction(context, "Rotate", { Enum.KeyCode.R }).Pressed:Connect(rotate)
+	Util.createAction(context, "NextHeight", { Enum.KeyCode.T }).Pressed:Connect(nextHeight)
 	Util.createAction(context, "NextFloor", { Enum.KeyCode.F }).Pressed:Connect(nextFloor)
 
 	local point = Util.createAction(context, "Point", { Enum.KeyCode.MousePosition, Enum.KeyCode.TouchPosition })
@@ -262,9 +378,17 @@ function BuildController:Start(): ()
 	context.Parent = ReplicatedStorage
 
 	-- Input actions can't tell clicks on menus from clicks in the world
+	local pressed = 0
 	UserInputService.InputBegan:Connect(function(input: InputObject, isProcessed: boolean)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 and not isProcessed then
 			click()
+		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+			pressed = os.clock()
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.MouseButton2 and os.clock() - pressed < CLICK_TIME then
+			drawingFrom = nil
 		end
 	end)
 	UserInputService.TouchTapInWorld:Connect(function(position: Vector2, isProcessed: boolean)

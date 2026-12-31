@@ -8,13 +8,21 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Grid = require(script.Parent:WaitForChild("Grid"))
 local ItemDefs = require(script.Parent:WaitForChild("ItemDefs"))
+local PartDefs = require(script.Parent:WaitForChild("PartDefs"))
 local ShipDefs = require(script.Parent:WaitForChild("ShipDefs"))
 local Util = require(script.Parent:WaitForChild("Util"))
 
-local CELL = Grid.CellSize
 local WALL = Grid.FloorHeight
 local THICKNESS = 0.5
-local ROOF = 2
+local FRAME = Vector2.new(0.25, 0.75) -- Around doors and windows, sticking out of the wall
+
+-- How big things are in pictures, if that's up to who's drawing them
+local EXAMPLES: { [string]: Vector3 } = {
+	Wall = Vector3.new(7, WALL, 0),
+	Wedge = Vector3.new(9, WALL, 0),
+	Floor = Vector3.new(6, 0, 6),
+	TriangleFloor = Vector3.new(6, 0, 6),
+}
 
 type Look = { Color: Color3, Material: Enum.Material, Transparency: number? }
 
@@ -60,86 +68,123 @@ local function addRoll(model: Model, look: Look, length: number, width: number, 
 	return roll
 end
 
--- A pane with a frame around it, `side` wide at the sides.
-local function addWindow(model: Model, look: Look, thickness: number, side: number, sill: number, top: number): ()
-	local height = top - sill
-	add(model, look, Vector3.new(CELL, sill, thickness), 0, 0)
-	add(model, look, Vector3.new(CELL, WALL - top, thickness), 0, top)
-	add(model, look, Vector3.new(side, height, thickness), (side - CELL) / 2, sill)
-	add(model, look, Vector3.new(side, height, thickness), (CELL - side) / 2, sill)
-	add(model, GLASS, Vector3.new(CELL - side * 2, height, 0.2), 0, sill)
+-- A frame around an opening, with glass in it if it's a window.
+local function addFrame(model: Model, name: string): ()
+	local def = PartDefs[name]
+	local size, side, depth = def.Opening :: Vector2, FRAME.X, FRAME.Y
+	add(model, TRIM, Vector3.new(side, size.Y, depth), (side - size.X) / 2, 0)
+	add(model, TRIM, Vector3.new(side, size.Y, depth), (size.X - side) / 2, 0)
+	add(model, TRIM, Vector3.new(size.X - side * 2, side, depth), 0, size.Y - side)
+	if not def.IsDoor then
+		add(model, TRIM, Vector3.new(size.X - side * 2, side, depth), 0, 0)
+		add(model, GLASS, Vector3.new(size.X - side * 2, size.Y - side * 2, side), 0, side)
+	end
 end
 
--- An I-beam at the top of its floor, just under the tiles above it.
-local function addBeam(model: Model, length: number, height: number): ()
-	local top = WALL - 0.04
-	add(model, STEEL, Vector3.new(length, 0.3, 1.2), 0, top - 0.3)
-	add(model, STEEL, Vector3.new(length, height - 0.6, 0.4), 0, top - height + 0.3)
-	add(model, STEEL, Vector3.new(length, 0.3, 1.2), 0, top - height)
+-- A wall along X, split up at the sides of its openings so there's a hole behind each.
+-- Its blocks say which opening they belong to.
+local function addWall(model: Model, size: Vector3, openings: { Grid.Opening }, isTriangle: boolean): ()
+	local sides: { number } = { 0, size.X }
+	for _, opening in openings do
+		table.insert(sides, opening.X)
+		table.insert(sides, opening.X + (PartDefs[opening.N].Opening :: Vector2).X)
+	end
+	table.sort(sides)
+	local rising = table.clone(openings)
+	table.sort(rising, function(a: Grid.Opening, b: Grid.Opening)
+		return a.Y < b.Y
+	end)
+
+	local function getTop(x: number): number
+		return if isTriangle then size.Y * x / size.X else size.Y
+	end
+	for i = 1, #sides - 1 do
+		local from, to = sides[i], sides[i + 1]
+		local width, x = to - from, (from + to - size.X) / 2
+		if width < 0.01 then
+			continue
+		end
+
+		local y, top = 0, getTop(from)
+		local function fill(height: number)
+			if height > y then
+				add(model, WOOD, Vector3.new(width, height - y, THICKNESS), x, y)
+			end
+		end
+		for _, opening in rising do
+			local hole = PartDefs[opening.N].Opening :: Vector2
+			if opening.X <= from and opening.X + hole.X >= to then
+				fill(opening.Y)
+				y = opening.Y + hole.Y
+			end
+		end
+		fill(top)
+		if isTriangle then
+			local slope = Vector3.new(THICKNESS, getTop(to) - top, width)
+			add(model, WOOD, slope, x, top, "WedgePart").CFrame *= CFrame.Angles(0, math.pi / 2, 0)
+		end
+	end
+
+	-- Round ends close the corners between walls
+	for x = if isTriangle then 1 else -1, 1, 2 do
+		local post = addRoll(model, WOOD, size.Y - 0.02, THICKNESS, 0, 0)
+		post.CFrame = CFrame.new(x * size.X / 2, post.Size.X / 2, 0) * CFrame.Angles(0, 0, math.pi / 2)
+	end
+
+	for i, opening in openings do
+		local frame = Instance.new("Model")
+		addFrame(frame, opening.N)
+		for _, block in frame:GetChildren() :: { any } do
+			block.CFrame = Grid.GetOpeningOffset(size.X, opening) * block.CFrame
+			block:SetAttribute("Opening", i)
+			block.Parent = model
+		end
+	end
 end
 
-local builders: { [string]: (Model) -> () } = {
-	Wall = function(model)
-		add(model, WOOD, Vector3.new(CELL, WALL, THICKNESS), 0, 0)
+-- Rises along Z. It lies on top of what's below it, and its high end is cut off straight.
+local function addSlope(model: Model, size: Vector3): ()
+	local angle = math.atan2(size.Y, size.Z)
+	local length = Vector2.new(size.Y, size.Z).Magnitude + THICKNESS * math.tan(angle)
+	add(model, TRIM, Vector3.new(size.X, THICKNESS, length), 0, 0).CFrame = CFrame.new(0, 0, -size.Z / 2)
+		* CFrame.Angles(-angle, 0, 0)
+		* CFrame.new(0, THICKNESS / 2, length / 2)
+end
+
+local builders: { [string]: (Model, Vector3, { Grid.Opening }) -> () } = {
+	Wall = function(model, size, openings)
+		addWall(model, size, openings, false)
 	end,
 
-	Door = function(model)
-		add(model, WOOD, Vector3.new(0.5, WALL, THICKNESS), 0.25 - CELL, 0)
-		add(model, WOOD, Vector3.new(0.5, WALL, THICKNESS), CELL - 0.25, 0)
-		add(model, WOOD, Vector3.new(CELL * 2 - 1, WALL - 7, THICKNESS), 0, 7)
+	Wedge = function(model, size, openings)
+		addWall(model, size, openings, true)
 	end,
 
-	Floor = function(model)
-		-- Hangs below its floor, and just under the tops of the walls there so they don't flicker
-		add(model, BIRCH, Vector3.new(CELL, 0.5, CELL), 0, -0.52)
+	Floor = function(model, size)
+		if size.Y > 0 then
+			addSlope(model, size)
+		else
+			-- Hangs below its floor, and just under the tops of the walls there so they don't flicker
+			add(model, BIRCH, Vector3.new(size.X, THICKNESS, size.Z), 0, -0.52)
+		end
+	end,
+
+	TriangleFloor = function(model, size)
+		-- A wedge on its side, with its square corner at the low end of X and Z
+		add(model, BIRCH, Vector3.new(THICKNESS, size.X, size.Z), 0, 0, "WedgePart").CFrame =
+			CFrame.fromMatrix(Vector3.new(0, -0.27, 0), Vector3.yAxis, Vector3.xAxis, -Vector3.zAxis)
 	end,
 
 	Stairs = function(model)
-		add(model, WOOD, Vector3.new(CELL, Grid.FloorHeight, CELL * 3), 0, 0, "WedgePart")
-	end,
-
-	Roof = function(model)
-		add(model, TRIM, Vector3.new(CELL, ROOF, CELL), 0, 0)
-	end,
-
-	RoofSlope = function(model)
-		add(model, TRIM, Vector3.new(CELL, ROOF, CELL), 0, 0, "WedgePart")
+		add(model, WOOD, Vector3.new(3, WALL, 9), 0, 0, "WedgePart")
 	end,
 
 	Chest = function(model)
 		-- The panels run through it and stick out just enough to show on both sides
-		add(model, TRIM, Vector3.new(CELL * 2 - 0.1, 2.45, CELL - 0.1), 0, 0)
-		add(model, PANEL, Vector3.new(CELL * 2, 1.5, CELL - 1), 0, 0.5)
-		add(model, PANEL, Vector3.new(CELL * 2 - 1, 1.5, CELL), 0, 0.5)
-		add(model, PANEL, Vector3.new(CELL * 2 - 1, 2.5, CELL - 1), 0, 0)
-	end,
-
-	Window = function(model)
-		addWindow(model, WOOD, THICKNESS, 0.5, 3, 7)
-	end,
-
-	ReinforcedWindow = function(model)
-		addWindow(model, IRON, 0.8, 0.7, 3, 7)
-	end,
-
-	SteelWindow = function(model)
-		addWindow(model, STEEL, THICKNESS, 0.3, 1, 8)
-	end,
-
-	EdgelessGlass = function(model)
-		add(model, GLASS, Vector3.new(CELL, WALL, 0.3), 0, 0)
-	end,
-
-	EdgelessGlassSlope = function(model)
-		add(model, GLASS, Vector3.new(0.3, WALL, CELL), 0, 0, "WedgePart").CFrame *= CFrame.Angles(0, math.pi / 2, 0)
-	end,
-
-	SmallEdgelessGlass = function(model)
-		add(model, GLASS, Vector3.new(CELL / 2, WALL, 0.3), 0, 0)
-	end,
-
-	LargeEdgelessGlass = function(model)
-		add(model, GLASS, Vector3.new(CELL * 2, WALL, 0.3), 0, 0)
+		add(model, TRIM, Vector3.new(5.9, 2.45, 2.9), 0, 0)
+		add(model, PANEL, Vector3.new(6, 1.5, 2), 0, 0.5)
+		add(model, PANEL, Vector3.new(5, 1.5, 3), 0, 0.5)
+		add(model, PANEL, Vector3.new(5, 2.5, 2), 0, 0)
 	end,
 
 	Truss = function(model)
@@ -147,14 +192,6 @@ local builders: { [string]: (Model) -> () } = {
 		add(model, STEEL, Vector3.new(2, 0.5, 2), 0, 0)
 		add(model, STEEL, Vector3.new(2, 8, 2), 0, 0.5, "TrussPart")
 		add(model, STEEL, Vector3.new(2, WALL - 8.54, 2), 0, 8.5)
-	end,
-
-	SteelBeam = function(model)
-		addBeam(model, CELL * 2, 1.4)
-	end,
-
-	LargeSteelBeam = function(model)
-		addBeam(model, CELL * 4, 2)
 	end,
 
 	-- Items and tools. The first block is the one that's held.
@@ -234,17 +271,26 @@ local builders: { [string]: (Model) -> () } = {
 	end,
 }
 
-function PartModels.Create(name: string): Model
+-- What's drawn needs a size (see Grid.GetSize), and walls also their doors and windows.
+function PartModels.Create(name: string, size: Vector3?, openings: { Grid.Opening }?): Model
 	local model = Instance.new("Model")
 	if builders[name] then
-		builders[name](model)
+		builders[name](model, size or EXAMPLES[name], openings or {})
+	elseif PartDefs[name] and PartDefs[name].Opening then
+		addFrame(model, name)
 	else
 		local def = ItemDefs[name]
 		local footprint = def and def.Size
-		local size = if footprint then Vector3.new(footprint.X * CELL, 2.5, footprint.Y * CELL) else Vector3.one
-		add(model, LOOT, size, 0, 0)
+		add(model, LOOT, if footprint then Vector3.new(footprint.X, 2.5, footprint.Y) else Vector3.one, 0, 0)
 	end
 	model.WorldPivot = CFrame.identity
+	return model
+end
+
+-- Something on a ship, where it goes relative to the center of the deck's surface.
+function PartModels.CreatePart(ship: Grid.Ship, part: Grid.Part): Model
+	local model = PartModels.Create(part.N, Grid.GetSize(part), part.Openings)
+	model:PivotTo(Grid.GetOffset(ship, part))
 	return model
 end
 
@@ -257,16 +303,15 @@ end
 function PartModels.CreateShip(ship: Grid.Ship): Model
 	local model = PartModels.CreateHull(ship.Class)
 	model:PivotTo(CFrame.identity)
-	local surface = CFrame.new(0, (model.PrimaryPart :: BasePart).Size.Y / 2, 0)
+	local surface = Vector3.new(0, (model.PrimaryPart :: BasePart).Size.Y / 2, 0)
 	for _, block in model:GetChildren() :: { any } do
 		if block.Transparency == 1 or block:HasTag("Rigging") then
 			block:Destroy()
 		end
 	end
 	for _, part in ship.Parts do
-		local partModel = PartModels.Create(part.N)
-		partModel:PivotTo(surface * Grid.GetOffset(ship, part))
-		for _, block in partModel:GetChildren() do
+		for _, block in PartModels.CreatePart(ship, part):GetChildren() :: { any } do
+			block.CFrame += surface
 			block.Parent = model
 		end
 	end

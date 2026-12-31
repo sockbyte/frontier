@@ -1,5 +1,6 @@
 --!strict
--- Moves Minor items between players' backpacks and the chests on their crew's ship.
+-- Moves Minor items between players' backpacks and the chests on their crew's ship,
+-- and takes building materials out of its hold.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,6 +13,7 @@ local Ships = require(Modules:WaitForChild("Ships"))
 local Stacks = require(Modules:WaitForChild("Stacks"))
 local Util = require(Modules:WaitForChild("Util"))
 local ChestNetworking = require(ReplicatedStorage:WaitForChild("Network"):WaitForChild("ChestNetworking"))
+local CarryService = require(script.Parent:WaitForChild("CarryService"))
 local PlayerDataService = require(script.Parent:WaitForChild("PlayerDataService"))
 local MailService = require(script.Parent:WaitForChild("MailService"))
 local ShipService = require(script.Parent:WaitForChild("ShipService"))
@@ -20,24 +22,33 @@ local REACH = 12 -- A bit further than BackpackController lets go
 
 local ChestService = {}
 
--- Returns the chest and its captain, if the player can use it right now.
-local function getChest(player: Player, key: string): (Grid.Part?, Player?)
+-- Returns the captain of the player's crew and their ship's data, if the player can reach
+-- the part of it with this name.
+local function getShip(player: Player, name: string): (Player?, Grid.Ship?)
 	local captainId = Ships.GetCaptainId(player)
 	local captain = Players:GetPlayerByUserId(captainId)
 	local ship, character = ShipService:Get(captainId), player.Character
-	if not captain or not ship or not character then
+	local part = ship and ship:FindFirstChild(name)
+	if not captain or not part or not character then
 		return nil, nil
 	end
 
-	local data = PlayerDataService:Get(captain, "Ship") :: Grid.Ship?
+	-- Not a model's pivot, as that stays behind when physics moves the ship
+	local block = (if part:IsA("BasePart") then part else part:FindFirstChildWhichIsA("BasePart")) :: BasePart
+	if (block.Position - character:GetPivot().Position).Magnitude > REACH then
+		return nil, nil
+	end
+	return captain, PlayerDataService:Get(captain, "Ship")
+end
+
+-- Returns the chest and its captain, if the player can use it right now.
+local function getChest(player: Player, key: string): (Grid.Part?, Player?)
+	if not Grid.GetFloor(key) then
+		return nil, nil -- Something else on the ship
+	end
+	local captain, data = getShip(player, key)
 	local part = data and Grid.FindPart(data, key)
 	if not part or not PartDefs[part.N] or not PartDefs[part.N].Slots then
-		return nil, nil
-	end
-
-	-- Not the model's pivot, as that stays behind when physics moves the ship
-	local block = (ship:FindFirstChild(key) :: Instance):FindFirstChildWhichIsA("BasePart") :: BasePart
-	if (block.Position - character:GetPivot().Position).Magnitude > REACH then
 		return nil, nil
 	end
 	return part, captain
@@ -95,9 +106,29 @@ function ChestService:Move(player: Player, key: string, isStoring: boolean, inde
 	)
 end
 
+-- Gives the player one of an item that's stored as materials. It only goes back on its own
+-- when they come aboard again (see ShipService).
+function ChestService:Take(player: Player, name: string): ()
+	local captain, data = getShip(player, "Hold")
+	local def = ItemDefs[name]
+	if
+		captain
+		and data
+		and def
+		and def.Materials
+		and Grid.CanAfford(data, def.Materials)
+		and CarryService:Add(player, name)
+	then
+		ShipService:AddMaterials(captain, def.Materials, -1)
+	end
+end
+
 function ChestService:Init(): ()
 	ChestNetworking.Move:Connect(function(player: Player, key: string, isStoring: boolean, index: number?)
 		ChestService:Move(player, key, isStoring, index)
+	end)
+	ChestNetworking.Take:Connect(function(player: Player, name: string)
+		ChestService:Take(player, name)
 	end)
 end
 

@@ -5,6 +5,7 @@
 local Grid = require(script.Parent:WaitForChild("Grid"))
 
 local HEADROOM = 40 -- How far above the deck still counts as aboard
+local DEPTH = 5.5 -- And below it, for the hold. Swimmers are lower.
 
 local Ships = {}
 
@@ -31,7 +32,12 @@ function Ships.GetAboard(player: Player): number?
 		if deck then
 			local offset, half = deck.CFrame:PointToObjectSpace(position), deck.Size / 2
 			local above = offset.Y - half.Y
-			if math.abs(offset.X) <= half.X and math.abs(offset.Z) <= half.Z and above > 0 and above < HEADROOM then
+			if
+				math.abs(offset.X) <= half.X
+				and math.abs(offset.Z) <= half.Z
+				and above > -DEPTH
+				and above < HEADROOM
+			then
 				return tonumber(ship.Name)
 			end
 		end

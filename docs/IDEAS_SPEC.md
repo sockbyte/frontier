@@ -124,26 +124,31 @@ Inspired by Lithmere's open-water travel, with a seamless visual arrival at the 
   - Additional decorations can be purchased at the Citadel.
   - Permanent decorations and ship upgrades are always bolted down and safe.
 - **Ship Building:**
-  - An in-game editor places primitives (walls, windows in walls, etc.) on a visible grid of small squares.
+  - An in-game editor places primitives (walls, floors, windows, etc.) on a visible grid of 1 stud squares.
   - Pieces are picked from a catalog with tabs for wooden and structural ones.
   - Players can build whenever they're on the ship, including while it sails in.
   - Pieces cost wood, which is chopped on islands and carried back to the ship.
-  - Walls sit on the edges between squares *(to be playtested)*.
+  - Walls are drawn from one corner of the grid to another at any angle, so they can follow the ship's edge. The next one goes on from where the last ended.
+  - Wedges are drawn the same way, but rise from nothing to full height, for gables and the like.
+  - Floors and roofs are the same piece, drawn as a rectangle that's flat or sloped. Triangular ones fill in corners.
+  - Walls and slopes come in a few heights, in steps of 3 studs. Bigger pieces cost more.
+  - Doors and windows are cut out of walls that are already there, and removing one fills the wall back up. Windows are square or rectangular, in a wooden frame. Other materials may come later.
   - The wood is dark, with lighter floors and reddish roofs.
   - Ships can have several floors, set per hull. The starter hull supports 2.
-  - Each hull's grid follows the shape of its deck. The masts and the wheel take up their squares, and the raised bow is kept free for spawning and the wood pile.
-  - If a hull changes shape, ships that no longer fit are taken apart: materials are refunded, and chests and items are moved to where there's room.
-  - Windows come framed in wood, iron or steel, or as edgeless glass in several shapes.
-  - Trusses are columns that players can climb. Steel beams span gaps and leave room to walk underneath.
-  - Upper floor tiles need a wall, truss or beam below or a tile beside them. Nothing collapses when one is removed.
-  - Roofs, flat or sloped, go on top of the same things, including the highest floor's.
+  - Each hull's grid follows the shape of its deck. The masts, the wheel and the hatch take up their squares, and the raised bow is kept free for spawning.
+  - The hold below deck can be built in too, and is just high enough to stand in. A ladder leads down through the hatch, and the deck is hidden for whoever's below it.
+  - Part of the hold is reserved for the wood pallet. Logs go there by themselves when whoever carries them comes aboard, and its menu lets the crew take them back out.
+  - If a hull or the rules change, ships that no longer fit are taken apart: materials are refunded, and chests and items are moved to where there's room.
+  - Trusses are columns that players can climb.
+  - Upper floors need a full wall or truss below or another floor beside them. Nothing collapses when one is removed.
+  - Only floors, slopes and wedges go on top of the highest floor's walls, as its roof.
   - Bigger hulls can eventually be bought, with more floors, more space and different stats.
   - Only the captain can build, but a permission panel in the editor lets them give others access and take it back, even from players who aren't there. Moving placed items counts as building.
   - EVE-style customization (rigs and such) is future content.
 - **Gathering & Carrying:**
   - **Minor** finds (flowers, ores) go in the backpack, and can be stored in crates/chests on the ship.
   - **Major** finds (torches, treasures) are carried by hand and have to be placed on the ship.
-  - Chopped trees drop square logs. A player can carry up to 3, and loading them on the ship adds to its building wood.
+  - Chopped trees drop square logs. A player can carry up to 3, and bringing them aboard adds to the ship's building wood.
   - A hotbar has 7 slots for tools and backpack items, which can be held, then the inventory (8 or I) and build mode (9 or B). Build's picture is a miniature of your own ship. It's just the slots, with no bar behind them, and empty ones only show while the inventory is open. Build is greyed out off the ship, and pressing it says why.
   - Opening a chest splits the inventory in two, with the chest below. Clicking an item moves it across, or adds it to the hotbar if no chest is open.
   - Items can also be dragged between the backpack, chest and hotbar, or off the hotbar to clear a slot. The layout is saved.

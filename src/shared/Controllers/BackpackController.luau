@@ -3,6 +3,7 @@
 	The inventory, which makes room below it for the chest a player has open. Clicking
 	a stack moves it to the other one, or to the hotbar if there's no chest, and it can
 	be dragged to any of them. Both show replicated data, so they're always up to date.
+	The ship's hold opens like a chest, but what's taken from it goes in their hands.
 ]]
 
 local Players = game:GetService("Players")
@@ -14,6 +15,7 @@ local Packages = ReplicatedStorage:WaitForChild("Packages")
 local Fusion = require(Packages:WaitForChild("Fusion"))
 local Replion = require(Packages:WaitForChild("Replion"))
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Carry = require(Modules:WaitForChild("Carry"))
 local Grid = require(Modules:WaitForChild("Grid"))
 local Hotbar = require(Modules:WaitForChild("Hotbar"))
 local ItemDefs = require(Modules:WaitForChild("ItemDefs"))
@@ -36,7 +38,11 @@ local BackpackController = {}
 
 local player = Players.LocalPlayer
 local scope: Scope = Fusion.scoped(Fusion)
-local openChest = scope:Value(nil :: BasePart?) -- The block with its prompt
+local openBlock = scope:Value(nil :: BasePart?) -- With the prompt of the chest or hold they opened
+local openChest = scope:Computed(function(use: Use): BasePart?
+	local block = use(openBlock)
+	return if block and block.Name ~= "Hold" then block else nil
+end)
 local focused = scope:Value(nil :: { Slot: string, Item: string }?) -- The stack in the footer
 local isOpen = scope:Computed(function(use: Use)
 	return use(UI.Menu) == MENU
@@ -118,24 +124,69 @@ local function createStacks(
 	end
 
 	local heading = scope:Computed(function(use: Use)
-		return `{title:upper()}  {#use(stacks)}/{slots}`
+		return if slots == 1 then title:upper() else `{title:upper()}  {#use(stacks)}/{slots}`
 	end)
 	return UI.Section(scope, {}, heading, tiles)
 end
 
--- The open chest, in the lower half. Lasts as long as `scope`, until it's closed.
+-- A ship's building materials, as the items they come from.
+local function getMaterials(ship: Grid.Ship): { Grid.Stack }
+	local stacks = {}
+	for name, def in ItemDefs do
+		for material, amount in def.Materials or {} do
+			local count = (ship.Materials[material] or 0) // amount
+			if count > 0 then
+				table.insert(stacks, { N = name, Q = count })
+			end
+		end
+	end
+	return stacks
+end
+
+local function createChestStacks(scope: Scope, chest: Grid.Part, items: any): Frame
+	local slots = PartDefs[chest.N].Slots :: number
+	return createStacks(scope, chest.N, slots, items, function(index)
+		move(false, index)
+	end, function(index, name, zone)
+		if zone == "Backpack" then
+			move(false, index)
+		elseif typeof(zone) == "number" then
+			move(false, index)
+			Hotbar.Place(name, zone)
+		end
+	end)
+end
+
+local function createHoldStacks(scope: Scope, items: any): Frame
+	local function take(name: string)
+		ChestNetworking.Take:FireServer(name)
+	end
+	return createStacks(scope, "Hold", 1, items, function(_, name)
+		take(name)
+	end, function(_, name, zone)
+		if zone == "Backpack" then
+			take(name)
+		end
+	end)
+end
+
+-- What's open, in the lower half. Lasts as long as `scope`, until it's closed.
 local function createChest(scope: Scope, block: BasePart): { Instance }
 	local key = (block.Parent :: Instance).Name
 	local replion: Replion.ClientReplion = (Replion.Client :: any):GetReplion(`Ship{Ships.GetCaptainId(player)}`)
-	local function getPart(): Grid.Part?
-		return Grid.FindPart(replion:Get("Ship") :: Grid.Ship, key)
+	local chest = Grid.FindPart(replion:Get("Ship") :: Grid.Ship, key)
+	local function getItems(): { Grid.Stack }
+		local ship = replion:Get("Ship") :: Grid.Ship
+		if not chest then
+			return getMaterials(ship)
+		end
+		local current = Grid.FindPart(ship, key)
+		return current and current.Items or {}
 	end
 
-	local part = getPart() :: Grid.Part
-	local items = scope:Value(part.Items or {})
+	local items = scope:Value(getItems())
 	local changed = replion:OnChange("Ship", function()
-		local new = getPart()
-		items:set(new and new.Items or {})
+		items:set(getItems())
 	end)
 	local stepped = RunService.Heartbeat:Connect(function()
 		if not canReach(block) then
@@ -155,17 +206,8 @@ local function createChest(scope: Scope, block: BasePart): { Instance }
 			BorderSizePixel = 0,
 		}),
 		UI.Scroll(scope, { Position = UDim2.new(0, 0, 0.5, 1), Size = UDim2.new(1, 0, 0.5, -1) }, {
-			UI.Zone(scope, "Chest"),
-			createStacks(scope, part.N, PartDefs[part.N].Slots :: number, items, function(index)
-				move(false, index)
-			end, function(index, name, zone)
-				if zone == "Backpack" then
-					move(false, index)
-				elseif typeof(zone) == "number" then
-					move(false, index)
-					Hotbar.Place(name, zone)
-				end
-			end),
+			chest and UI.Zone(scope, "Chest"),
+			if chest then createChestStacks(scope, chest, items) else createHoldStacks(scope, items),
 		}),
 	}
 end
@@ -194,7 +236,7 @@ local function createMenu(data: Replion.ClientReplion): ()
 	local body = {
 		UI.Scroll(scope, {
 			Size = scope:Computed(function(use: Use)
-				return if use(openChest) then UDim2.new(1, 0, 0.5, -1) else UDim2.fromScale(1, 1)
+				return if use(openBlock) then UDim2.new(1, 0, 0.5, -1) else UDim2.fromScale(1, 1)
 			end),
 		}, {
 			UI.Zone(scope, "Backpack"),
@@ -213,7 +255,7 @@ local function createMenu(data: Replion.ClientReplion): ()
 			end),
 		}),
 		scope:Computed(function(use: Use, scope: Scope): any
-			local block = use(openChest)
+			local block = use(openBlock)
 			return block and createChest(scope, block)
 		end),
 	}
@@ -249,7 +291,7 @@ end
 function BackpackController:Start(): ()
 	scope:Observer(isOpen):onChange(function()
 		if not peek(isOpen) then
-			openChest:set(nil)
+			openBlock:set(nil)
 			focused:set(nil)
 		end
 	end);
@@ -262,8 +304,10 @@ function BackpackController:Start(): ()
 
 	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt)
 		local ship = Ships.Get(Ships.GetCaptainId(player))
-		if prompt:HasTag("ChestPrompt") and ship and prompt:IsDescendantOf(ship) then
-			openChest:set(prompt.Parent :: BasePart)
+		local block, held = prompt.Parent :: BasePart, Carry.Get(player)
+		local isStoring = block.Name == "Hold" and held and ItemDefs[held].Materials -- The server does it
+		if prompt:HasTag("ChestPrompt") and ship and prompt:IsDescendantOf(ship) and not isStoring then
+			openBlock:set(block)
 			UI.Menu:set(MENU)
 		end
 	end)

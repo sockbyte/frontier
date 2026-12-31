@@ -256,9 +256,8 @@ function Util.createPrompt(parent: Instance): ProximityPrompt
 	return prompt
 end
 
--- A prompt that gives an item, or takes building materials if there's none. Only
--- shows when it would do something (see PromptController).
-function Util.createItemPrompt(parent: Instance, item: string?): ProximityPrompt
+-- A prompt that gives an item. Only shows when they can take it (see PromptController).
+function Util.createItemPrompt(parent: Instance, item: string): ProximityPrompt
 	local prompt = Util.createPrompt(parent)
 	prompt:SetAttribute("Item", item)
 	prompt:AddTag("ItemPrompt")

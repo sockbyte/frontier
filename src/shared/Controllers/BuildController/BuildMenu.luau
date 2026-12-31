@@ -11,8 +11,8 @@ local UI = require(Modules:WaitForChild("UI"))
 
 local Children = Fusion.Children
 
--- Parts to draw on the tabs. Others get their first part.
-local TAB_ICONS: { [string]: string } = { Wood = "Door", Structure = "Truss" }
+-- What to draw on the tabs. Others get their first part.
+local TAB_ICONS: { [string]: string } = { Wood = "Log" }
 
 type Scope = Fusion.Scope<typeof(Fusion)>
 type Use = (any) -> any -- Fusion's own type trips up the checker
@@ -24,12 +24,15 @@ export type State = {
 	IsBuilding: Fusion.Value<boolean>,
 	Selected: Fusion.Value<string?>, -- A name from PartDefs, or BuildMenu.Remove
 	Floor: Fusion.Value<number>,
+	Height: Fusion.Value<number>, -- Which of the selected part's heights
+	Cost: Fusion.Value<number?>, -- Of what's being drawn
 	Crew: Fusion.Value<{ number }>, -- UserIds whose permission the player can change
 }
 
 type Actions = {
 	Select: (name: string) -> (),
 	Rotate: () -> (),
+	NextHeight: () -> (),
 	NextFloor: () -> (),
 	SetBuilder: (userId: number, canBuild: boolean) -> (),
 }
@@ -99,7 +102,7 @@ local function tile(scope: Scope, state: State, actions: Actions, name: string, 
 		UI.Tag(scope, {
 			BackgroundColor3 = scope:Computed(function(use: Use)
 				local ship = use(state.Ship)
-				return use(if ship and Grid.CanAfford(ship, name) then UI.Colors.Good else UI.Colors.Bad)
+				return use(if ship and Grid.CanAfford(ship, PartDefs[name].Cost) then UI.Colors.Good else UI.Colors.Bad)
 			end),
 			Text = tostring(PartDefs[name].Cost.Wood),
 		}),
@@ -114,10 +117,13 @@ local function section(scope: Scope, state: State, actions: Actions, data: Secti
 	return UI.Section(scope, { LayoutOrder = order }, data.Name:upper(), tiles)
 end
 
-local function getStats(scope: Scope, name: string): any
+local function getStats(scope: Scope, state: State, name: string): any
 	local slots = PartDefs[name].Slots
+	local cost = scope:Computed(function(use: Use)
+		return tostring(use(state.Cost) or PartDefs[name].Cost.Wood)
+	end)
 	return {
-		wood(scope, {}, Enum.FillDirection.Horizontal, tostring(PartDefs[name].Cost.Wood)),
+		wood(scope, {}, Enum.FillDirection.Horizontal, cost),
 		slots and UI.Label(scope, { LayoutOrder = 1, Size = UDim2.fromOffset(0, 24), Text = `🎒 {slots}` }),
 	}
 end
@@ -150,10 +156,17 @@ local function catalog(scope: Scope, state: State, actions: Actions, isShown: an
 		return if use(isShown) and PartDefs[selected or ""] then selected else nil
 	end)
 
-	return UI.Window(scope, isShown, buttons, UI.Scroll(scope, {}, sections), UI.Details(scope, part, getStats))
+	local details = UI.Details(scope, part, function(scope: Scope, name: string)
+		return getStats(scope, state, name)
+	end)
+	return UI.Window(scope, isShown, buttons, UI.Scroll(scope, {}, sections), details)
 end
 
 local function tools(scope: Scope, state: State, actions: Actions, isOpen: any): Frame
+	local height = scope:Computed(function(use: Use): number?
+		local def = PartDefs[use(state.Selected) or ""]
+		return if def and def.Heights then def.Heights[use(state.Height)] else nil
+	end)
 	return UI.Bar(scope, { LayoutOrder = 2 }, Enum.FillDirection.Vertical, {
 		wood(
 			scope,
@@ -188,8 +201,19 @@ local function tools(scope: Scope, state: State, actions: Actions, isOpen: any):
 		UI.Tool(scope, {
 			LayoutOrder = 4,
 			TextSize = 18,
+			Visible = scope:Computed(function(use: Use)
+				return use(height) ~= nil
+			end),
 			Text = scope:Computed(function(use: Use)
-				return tostring(use(state.Floor))
+				return `↕{use(height) or ""}`
+			end),
+		}, actions.NextHeight),
+		UI.Tool(scope, {
+			LayoutOrder = 5,
+			TextSize = 18,
+			Text = scope:Computed(function(use: Use)
+				local floor = use(state.Floor)
+				return if floor == 0 then "B" else tostring(floor)
 			end),
 		}, actions.NextFloor),
 	})

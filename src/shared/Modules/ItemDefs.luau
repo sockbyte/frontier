@@ -4,7 +4,7 @@ type ItemDef = {
 	Value: number, -- Can't be sold if it's 0
 	Carry: number?, -- How many fit in your hands, if more than 1
 	Materials: { [string]: number }?, -- What it adds to the ship's building materials
-	Size: Vector2?, -- Footprint in grid squares, if it's placed on the ship
+	Size: Vector2?, -- Footprint in studs, if it's placed on the ship
 }
 
 -- Names are saved on players, so never rename or remove one. Values are placeholders.
@@ -15,6 +15,6 @@ return {
 	ShortSword = { Kind = "Minor", Value = 0 },
 
 	Log = { Kind = "Major", Value = 1, Carry = 3, Materials = { Wood = 1 } },
-	Torch = { Kind = "Major", Value = 5, Size = Vector2.new(1, 1) },
-	Treasure = { Kind = "Major", Value = 50, Size = Vector2.new(2, 2) },
+	Torch = { Kind = "Major", Value = 5, Size = Vector2.new(3, 3) },
+	Treasure = { Kind = "Major", Value = 50, Size = Vector2.new(6, 6) },
 } :: { [string]: ItemDef }

@@ -1,8 +1,7 @@
 --!strict
 --[[
-	Only shows the prompts that would do something right now. A prompt with an
-	"Item" attribute gives that item, and one without takes building materials.
-	Chests only open for the ship's own crew.
+	Only shows the prompts that would do something right now. Items need room in the
+	player's hands, and chests and holds only open for the ship's own crew.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -18,16 +17,9 @@ local PromptController = {}
 
 local player = Players.LocalPlayer
 
-local function isUseful(item: string?): boolean
-	if item then
-		return ItemDefs[item].Kind == "Minor" or Carry.HasRoom(player, item)
-	end
-	local held = Carry.Get(player)
-	return held ~= nil and ItemDefs[held].Materials ~= nil
-end
-
 local function update(prompt: Instance): ()
-	(prompt :: ProximityPrompt).Enabled = isUseful(prompt:GetAttribute("Item") :: string?)
+	local item = prompt:GetAttribute("Item") :: string
+	(prompt :: ProximityPrompt).Enabled = ItemDefs[item].Kind == "Minor" or Carry.HasRoom(player, item)
 end
 
 local function updateChest(prompt: Instance): ()

@@ -210,7 +210,7 @@ local function createShipPicture(): any
 		end
 		local parts = {}
 		for i, part in data.Parts do
-			parts[i] = `{part.N},{Grid.GetKey(part)}`
+			parts[i] = `{Grid.GetKey(part)},{#(part.Openings or {})}`
 		end
 		return table.concat(parts, " ")
 	end)

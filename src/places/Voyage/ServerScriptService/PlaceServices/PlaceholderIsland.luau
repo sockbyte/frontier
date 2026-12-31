@@ -4,8 +4,9 @@
 local Players = game:GetService("Players")
 
 local RADIUS = 270
-local HEIGHT = 3
-local DOCK_DISTANCE = 302
+local HEIGHT = 6.5 -- Level with the decks
+local DOCK_HEIGHT = 4.5
+local DOCK_DISTANCE = 308
 
 local BARK = Color3.fromRGB(62, 54, 64)
 local LEAVES = {
@@ -89,7 +90,7 @@ function PlaceholderIsland:Start(): ()
 
 	for i = 1, Players.MaxPlayers do
 		local turn = CFrame.Angles(0, i / Players.MaxPlayers * 2 * math.pi, 0)
-		local dock = createPart(island, Vector3.one, turn * CFrame.new(0, 1, DOCK_DISTANCE), BARK)
+		local dock = createPart(island, Vector3.one, turn * CFrame.new(0, DOCK_HEIGHT, DOCK_DISTANCE), BARK)
 		dock.Transparency = 1
 		dock.CanCollide = false
 		dock.CanQuery = false

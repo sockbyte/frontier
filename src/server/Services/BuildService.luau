@@ -48,6 +48,26 @@ local function place(player: Player, name: string, x: number, y: number, f: numb
 	return false
 end
 
+local function draw(
+	player: Player,
+	name: string,
+	x: number,
+	y: number,
+	x2: number,
+	y2: number,
+	f: number,
+	h: number,
+	r: number
+): boolean
+	local captain, ship = getShip(player)
+	return captain ~= nil
+		and ship ~= nil
+		and Ships.CanBuild(player, captain.UserId, ship)
+		and PartDefs[name] ~= nil
+		and PartDefs[name].Drawn ~= nil
+		and ShipService:PlacePart(captain, Grid.Draw(name, Vector2.new(x, y), Vector2.new(x2, y2), f, h, r), true)
+end
+
 -- Returns the captain and the part, if the player may build there.
 local function getPart(player: Player, key: string): (Player?, Grid.Part?)
 	local captain, ship = getShip(player)
@@ -71,6 +91,16 @@ local function remove(player: Player, key: string): boolean
 	return captain ~= nil and part ~= nil and PartDefs[part.N] ~= nil and ShipService:RemovePart(captain, key) ~= nil
 end
 
+local function addOpening(player: Player, key: string, name: string, x: number, y: number): boolean
+	local captain, wall = getPart(player, key)
+	return captain ~= nil and wall ~= nil and ShipService:AddOpening(captain, key, { N = name, X = x, Y = y })
+end
+
+local function removeOpening(player: Player, key: string, x: number, y: number): boolean
+	local captain, wall = getPart(player, key)
+	return captain ~= nil and wall ~= nil and ShipService:RemoveOpening(captain, key, x, y)
+end
+
 local function setBuilder(captain: Player, userId: number, canBuild: boolean): boolean
 	local isHere = Players:GetPlayerByUserId(userId) ~= nil
 	if userId == captain.UserId or (canBuild and not isHere) or not ShipService:Get(captain.UserId) then
@@ -82,8 +112,11 @@ end
 
 function BuildService:Init(): ()
 	BuildNetworking.Place:Connect(place)
+	BuildNetworking.Draw:Connect(draw)
 	BuildNetworking.Move:Connect(move)
 	BuildNetworking.Remove:Connect(remove)
+	BuildNetworking.AddOpening:Connect(addOpening)
+	BuildNetworking.RemoveOpening:Connect(removeOpening)
 	BuildNetworking.SetBuilder:Connect(setBuilder)
 end
 
