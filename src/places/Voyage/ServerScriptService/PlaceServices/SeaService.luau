@@ -4,6 +4,7 @@
 	is. Clients draw it themselves (see SeaController).
 ]]
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Replion = require(ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Replion"))
@@ -134,14 +135,20 @@ function SeaService:SetState(ship: Model, name: string): ()
 end
 
 -- Finds the shoreline, which is where the ground goes through the surface, so that clients can
--- draw foam along it without having the ground. Takes the ground as four points per face, going
--- round so that they face up. Call it once, with at least everything near the surface.
+-- draw foam along it and the bed around it without having the ground. Takes the ground as four
+-- points per face, going round so that they face up. Call it once, with at least everything near the
+-- surface, and after adding all docks as the bed is deeper there. The ground has to go on down for
+-- at least 5 studs below the surface, as the bed starts just inside of it.
 function SeaService:SetGround(points: { Vector3 }, quads: { { number } }): ()
 	local lines: { Outline.Line } = {}
 	for _, line in join(cut(points, quads)) do
 		table.insert(lines, straighten(line))
 	end
-	Replion.Server.new({ Channel = "Shore", ReplicateTo = "All", Data = { Lines = lines } })
+	local docks: { CFrame } = {}
+	for _, dock in CollectionService:GetTagged("Dock") do
+		table.insert(docks, (dock :: BasePart).CFrame)
+	end
+	Replion.Server.new({ Channel = "Shore", ReplicateTo = "All", Data = { Lines = lines, Docks = docks } })
 end
 
 return SeaService

@@ -4,7 +4,8 @@
 
 local AssetService = game:GetService("AssetService")
 
-local HEADROOM = 24 -- How far up and down they can go
+local HEADROOM = 80 -- How far up and down they can go
+local HIDDEN = 0.011 -- The least that a part can be see-through for its mesh to be
 
 local Meshes = {}
 
@@ -39,6 +40,43 @@ function Meshes.Finish(mesh: EditableMesh, size: Vector2): EditableMesh
 	local fixed = AssetService:CreateEditableMeshAsync(Content.fromObject(mesh), { FixedSize = true })
 	mesh:Destroy()
 	return fixed
+end
+
+-- Makes a part whose corners each have their own color and are as see-through as you like. It's as
+-- big as the sea, and its corners are its triangles' own unless you say which ones those have.
+-- Returns their vertices and colors too. Yields.
+function Meshes.CreateSoft(
+	corners: number,
+	size: number,
+	triangles: { { number } }?
+): (MeshPart, EditableMesh, { number }, { number })
+	local mesh = AssetService:CreateEditableMesh()
+	local up = mesh:AddNormal(Vector3.yAxis)
+	local vertices: { number }, shades: { number } = {}, {}
+	for i = 1, corners do -- They can't start out as nothing
+		vertices[i] = mesh:AddVertex(Vector3.new(i % 90, 0, (i % 90) ^ 2) * 0.01)
+		shades[i] = mesh:AddColor(Color3.new(), 0)
+	end
+	local function addTriangle(a: number, b: number, c: number): ()
+		local face = mesh:AddTriangle(vertices[a], vertices[b], vertices[c])
+		mesh:SetFaceNormals(face, { up, up, up })
+		mesh:SetFaceColors(face, { shades[a], shades[b], shades[c] })
+	end
+	if triangles then
+		for _, triangle in triangles do
+			addTriangle(triangle[1], triangle[2], triangle[3])
+		end
+	else
+		for i = 1, corners, 3 do
+			addTriangle(i, i + 1, i + 2)
+		end
+	end
+
+	local fixed = Meshes.Finish(mesh, Vector2.one * size)
+	local part = Meshes.CreatePart(fixed)
+	part.Transparency = HIDDEN
+	part.Color = Color3.new(1, 1, 1)
+	return part, fixed, vertices, shades
 end
 
 return Meshes

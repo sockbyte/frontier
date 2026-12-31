@@ -27,6 +27,7 @@ local PlayerSessionService = require(Services:WaitForChild("PlayerSessionService
 local ShipService = require(Services:WaitForChild("ShipService"))
 local VoyageService = require(Services:WaitForChild("VoyageService"))
 local Course = require(ReplicatedStorage:WaitForChild("Course"))
+local Waves = require(ReplicatedStorage:WaitForChild("Waves"))
 local SailService = require(script.Parent:WaitForChild("SailService"))
 local SeaService = require(script.Parent:WaitForChild("SeaService"))
 
@@ -64,12 +65,14 @@ end
 local function sail(ship: Model, captainId: number, duration: number): ()
 	task.wait(duration)
 	ship:SetAttribute("Phase", "Docking")
-	SeaService:SetState(ship, "Harbor")
 
 	task.wait(Course.MeetTime)
 	setIslandLoaded(captainId, true)
 
-	task.wait(Course.Time - Course.MeetTime)
+	task.wait(Course.Time - Course.MeetTime - Waves.ChangeTime)
+	SeaService:SetState(ship, "Harbor") -- Only now, so that there are still waves in the shallows
+
+	task.wait(Waves.ChangeTime)
 	ship:SetAttribute("Phase", "Docked")
 	if ShipService:Get(captainId) == ship then
 		for _, player in VoyageService:GetCrew(captainId) do
