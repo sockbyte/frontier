@@ -1,74 +1,53 @@
 --!strict
---[[
-	Draws the sea around the camera. While our ship is in transit it's really
-	anchored, so foam streams past to make it look like it's sailing.
-]]
+-- Keeps a crossing private: nobody sees the ships of other crews that are still in transit.
+-- The island hasn't loaded by then (see TransitService), and they see its backdrop instead.
 
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local FOAM_COUNT = 60
-local FOAM_SPEED = 40
-local FOAM_AREA = Vector2.new(400, 800)
+local Ships = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Ships"))
+local Course = require(ReplicatedStorage:WaitForChild("Course"))
+
+local HIDE_RATE = 4
 
 local TransitController = {}
 
 local player = Players.LocalPlayer
 
-local function createPart(size: Vector3, color: Color3): Part
-	local part = Instance.new("Part")
-	part.Size = size
-	part.Color = color
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.CastShadow = false
-	return part
+local function setHidden(model: Instance, isHidden: boolean): ()
+	for _, part in model:GetDescendants() :: { any } do
+		if part:IsA("BasePart") or part:IsA("Decal") then
+			part.LocalTransparencyModifier = if isHidden then 1 else 0
+		end
+	end
 end
 
-local function getShip(): Model?
-	local ships = workspace:FindFirstChild("Ships")
-	return ships and ships:FindFirstChild(tostring(player:GetAttribute("CaptainId"))) :: Model?
+-- Hides ships and whoever sails them, and keeps at it as parts are added.
+local function hideShips(): ()
+	local hidden: { [Instance]: boolean } = {}
+	while true do
+		local ships, captainId = workspace:FindFirstChild("Ships"), Ships.GetCaptainId(player)
+		for _, ship in if ships then ships:GetChildren() else {} :: { any } do
+			local isHidden = Course.IsHidden(ship, captainId)
+			local models: { Instance } = { ship }
+			for _, other in Players:GetPlayers() do
+				if other.Character and tostring(Ships.GetCaptainId(other)) == ship.Name and other ~= player then
+					table.insert(models, other.Character)
+				end
+			end
+			for _, model in models do
+				if isHidden or hidden[model] then
+					setHidden(model, isHidden)
+					hidden[model] = isHidden or nil
+				end
+			end
+		end
+		task.wait(1 / HIDE_RATE)
+	end
 end
 
 function TransitController:Start(): ()
-	local sea = createPart(Vector3.new(2048, 1, 2048), Color3.fromRGB(38, 92, 122))
-	sea.Name = "Sea"
-	sea.Parent = workspace
-
-	local foamFolder = Instance.new("Folder")
-	foamFolder.Name = "Foam"
-
-	local foam: { BasePart } = {}
-	local offsets: { Vector2 } = {}
-	for i = 1, FOAM_COUNT do
-		foam[i] = createPart(Vector3.new(0.6, 0.1, math.random(6, 16)), Color3.new(1, 1, 1))
-		foam[i].Transparency = 0.5
-		foam[i].Parent = foamFolder
-		offsets[i] = Vector2.new(math.random() - 0.5, math.random()) * FOAM_AREA
-	end
-
-	RunService.RenderStepped:Connect(function()
-		local camera = workspace.CurrentCamera.CFrame.Position
-		sea.CFrame = CFrame.new(camera.X, -sea.Size.Y / 2, camera.Z)
-
-		local ship = getShip()
-		if not ship or ship:GetAttribute("Phase") ~= "Transit" then
-			foamFolder.Parent = nil
-			return
-		end
-		foamFolder.Parent = workspace
-
-		local pivot = ship:GetPivot()
-		local origin = pivot - Vector3.yAxis * pivot.Y
-		local cframes: { CFrame } = {}
-		for i, offset in offsets do
-			local z = (offset.Y + os.clock() * FOAM_SPEED) % FOAM_AREA.Y - FOAM_AREA.Y / 2
-			cframes[i] = origin * CFrame.new(offset.X, 0, z)
-		end
-		workspace:BulkMoveTo(foam, cframes, Enum.BulkMoveMode.FireCFrameChanged)
-	end)
+	hideShips()
 end
 
 return TransitController

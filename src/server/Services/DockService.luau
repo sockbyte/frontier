@@ -2,7 +2,8 @@
 --[[
 	Hands out docks, which are any parts tagged "Dock". A dock's CFrame is where the
 	deck of the ship goes, with the bow along -Z. Ships that sail in come from
-	straight behind it, so keep that side clear.
+	straight behind it, so keep that side clear. They leave for a dock as soon as
+	there is one, so add those before the rest of an island.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -27,6 +28,15 @@ function DockService:Claim(owner: Instance): CFrame?
 		task.wait(RETRY_TIME)
 	end
 	return nil
+end
+
+-- Hands someone's dock on, so that it's only freed once the new owner is gone too.
+function DockService:Pass(from: Instance, to: Instance): ()
+	for dock, owner in owners do
+		if owner == from then
+			owners[dock] = to
+		end
+	end
 end
 
 return DockService

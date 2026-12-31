@@ -31,10 +31,11 @@ local function getDepth(a: Shape, b: Shape, axis: Vector2): number
 	return math.min(highA - lowB, highB - lowA)
 end
 
-local function isDeeper(a: Shape, b: Shape, depth: number): boolean
+-- Whether they share more than their sides.
+function Geometry.Overlaps(a: Shape, b: Shape): boolean
 	if
-		math.min(a.Max.X - b.Min.X, b.Max.X - a.Min.X) <= depth
-		or math.min(a.Max.Y - b.Min.Y, b.Max.Y - a.Min.Y) <= depth
+		math.min(a.Max.X - b.Min.X, b.Max.X - a.Min.X) <= EPSILON
+		or math.min(a.Max.Y - b.Min.Y, b.Max.Y - a.Min.Y) <= EPSILON
 	then
 		return false
 	end
@@ -42,22 +43,12 @@ local function isDeeper(a: Shape, b: Shape, depth: number): boolean
 	for _, points in { a.Points, b.Points } do
 		for i, point in points do
 			local side = points[i % #points + 1] - point
-			if side.Magnitude > 0 and getDepth(a, b, Vector2.new(-side.Y, side.X).Unit) <= depth then
+			if side.Magnitude > 0 and getDepth(a, b, Vector2.new(-side.Y, side.X).Unit) <= EPSILON then
 				return false
 			end
 		end
 	end
 	return true
-end
-
--- Whether they share more than their sides.
-function Geometry.Overlaps(a: Shape, b: Shape): boolean
-	return isDeeper(a, b, EPSILON)
-end
-
--- Whether they share anything at all.
-function Geometry.Touches(a: Shape, b: Shape): boolean
-	return isDeeper(a, b, -EPSILON)
 end
 
 -- Whether two lines run along each other, rather than cross or meet.
@@ -69,6 +60,23 @@ function Geometry.IsAlong(a: Shape, b: Shape): boolean
 		end
 	end
 	return getDepth(a, b, along) > EPSILON
+end
+
+-- How far it is from a point inside a shape to its side, going one way. Also returns how
+-- squarely that side is met: 1 is head-on, and 0 along it.
+function Geometry.GetReach(points: { Vector2 }, from: Vector2, direction: Vector2): (number, number)
+	local nearest, square = math.huge, 0
+	for i, point in points do
+		local side, offset = points[i % #points + 1] - point, point - from
+		local cross = direction:Cross(side)
+		if math.abs(cross) > 1e-6 then
+			local distance, along = offset:Cross(side) / cross, offset:Cross(direction) / cross
+			if distance > -EPSILON and distance < nearest and along >= -1e-6 and along <= 1 + 1e-6 then
+				nearest, square = distance, math.abs(cross) / side.Magnitude
+			end
+		end
+	end
+	return nearest, square
 end
 
 return Geometry

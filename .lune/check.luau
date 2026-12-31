@@ -25,7 +25,7 @@ local RuntimeProject = require("./lib/runtime-project")
 local DEFINITIONS_URL =
 	"https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/1.70.1/scripts/globalTypes.None.d.luau"
 local DEFINITIONS_PATH = "build/globalTypes.None.d.luau"
-local IGNORED = { "Packages/**", "ServerPackages/**", "DevPackages/**", "src/packages/**" }
+local IGNORED = { "Packages/**", "ServerPackages/**", "DevPackages/**", "src/packages/**", "src/vendor/**" }
 
 local failures: { string } = {}
 

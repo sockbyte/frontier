@@ -13,6 +13,8 @@ src/
   bootstrap/   SharedLoader: copies the shared module into place when a server starts
   packages/    vendored/custom packages, mounted into ReplicatedStorage.Packages
                next to the Wally ones (Core, Net, ConfigurableComponent, t)
+  vendor/      another dev's code, not checked or formatted. Never edit it, only replace it.
+    IslandBackdrop/            used through places/Voyage/ReplicatedStorage/Backdrop.luau
   shared/      ReplicatedStorage.*         shared by every place
   server/      ServerScriptService.*       shared by every place
   places/

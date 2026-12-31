@@ -26,7 +26,6 @@ export type State = {
 	IsCatalogOpen: Fusion.Value<boolean>,
 	Selected: Fusion.Value<string?>, -- A name from PartDefs, or BuildMenu.Remove
 	Floor: Fusion.Value<number>,
-	Height: Fusion.Value<number>, -- Which of the selected part's heights (see Grid.GetHeights)
 	Cost: Fusion.Value<number?>, -- Of what's being drawn
 	Crew: Fusion.Value<{ number }>, -- UserIds whose permission the player can change
 }
@@ -36,7 +35,6 @@ type Actions = {
 	ToggleCatalog: () -> (),
 	ToggleRemove: () -> (),
 	Rotate: () -> (),
-	NextHeight: () -> (),
 	NextFloor: () -> (),
 	SetBuilder: (userId: number, canBuild: boolean) -> (),
 }
@@ -50,7 +48,6 @@ BuildMenu.Keys = {
 	ToggleCatalog = Enum.KeyCode.Q,
 	ToggleRemove = Enum.KeyCode.X,
 	Rotate = Enum.KeyCode.R,
-	NextHeight = Enum.KeyCode.T,
 	NextFloor = Enum.KeyCode.F,
 } :: { [string]: Enum.KeyCode }
 
@@ -86,20 +83,10 @@ local function getCost(use: Use, state: State): number?
 	return if def then use(state.Cost) or def.Cost.Wood else nil
 end
 
-local function getHeight(use: Use, state: State): number?
-	local ship, selected = use(state.Ship), use(state.Selected)
-	local heights = ship and PartDefs[selected or ""] and Grid.GetHeights(ship.Class, selected, use(state.Floor))
-	return if heights then heights[use(state.Height)] else nil
-end
-
 local function canRotate(use: Use, state: State): boolean
 	local selected = use(state.Selected)
 	local def = PartDefs[selected or ""]
-	if not def then
-		return selected == nil -- They may be moving something
-	end
-	local isSlope = def.Drawn == "Area" and (getHeight(use, state) or 0) > 0
-	return def.Size ~= nil or def.IsTriangle == true or isSlope
+	return if def then def.Size ~= nil else selected == nil -- They may be moving something
 end
 
 -- A small picture beside a number.
@@ -178,8 +165,11 @@ local function catalog(scope: Scope, state: State, actions: Actions, isShown: an
 	local sections = scope:Computed(function(use: Use, scope: Scope): any
 		local new = {}
 		if use(isShown) then
+			local floor = use(state.Floor)
 			for i, data in tabs[use(open)].Sections do
-				new[i] = section(scope, state, actions, data, i)
+				if Grid.IsForFloor(data.Parts[1], floor) then
+					new[i] = section(scope, state, actions, data, i)
+				end
 			end
 		end
 		return new
@@ -208,9 +198,6 @@ local function tools(scope: Scope, state: State, actions: Actions): Frame
 	local cost = scope:Computed(function(use: Use)
 		local amount = getCost(use, state)
 		return if amount then `-{amount}` else ""
-	end)
-	local height = scope:Computed(function(use: Use)
-		return getHeight(use, state)
 	end)
 	return scope:New("Frame")({
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -247,22 +234,7 @@ local function tools(scope: Scope, state: State, actions: Actions): Frame
 					end)
 				),
 			}),
-			tool(5, "NextHeight", state.CanBuild, false, {
-				UI.Glyph(scope, "dual-arrows-vertical"),
-				UI.Count(
-					scope,
-					scope:Computed(function(use: Use)
-						return use(height) or ""
-					end)
-				),
-				UI.Shade(
-					scope,
-					scope:Computed(function(use: Use)
-						return use(height) == nil
-					end)
-				),
-			}),
-			tool(6, "NextFloor", true, false, {
+			tool(5, "NextFloor", true, false, {
 				UI.Glyph(scope, "three-stacked-squares-tilted"),
 				UI.Count(
 					scope,

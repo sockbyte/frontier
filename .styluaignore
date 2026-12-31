@@ -4,3 +4,4 @@ DevPackages/
 
 # Third-party code, kept as upstream wrote it (same as selene.toml's excludes)
 src/packages/t.luau
+src/vendor/

@@ -12,19 +12,13 @@ local PartDefs = require(script.Parent:WaitForChild("PartDefs"))
 local ShipDefs = require(script.Parent:WaitForChild("ShipDefs"))
 local Util = require(script.Parent:WaitForChild("Util"))
 
-local WALL = Grid.FloorHeight
 local THICKNESS = 0.5
-local FRAME = Vector2.new(0.25, 0.75) -- Around doors and windows, sticking out of the wall
+local FRAME = Vector3.new(0.25, 0.5, 0.75) -- Around doors, sticking out of the partition
 
--- How big things are in pictures, if that's up to who's drawing them
-local EXAMPLES: { [string]: Vector3 } = {
-	Wall = Vector3.new(7, WALL, 0),
-	Wedge = Vector3.new(9, WALL, 0),
-	Floor = Vector3.new(6, 0, 6),
-	TriangleFloor = Vector3.new(6, 0, 6),
-}
+-- What partitions and doors look like in pictures, as that's up to who's drawing them
+local EXAMPLE: { Grid.Level } = { { Height = 0, From = 0, To = 7 }, { Height = 6, From = 0, To = 7 } }
 
-type Look = { Color: Color3, Material: Enum.Material, Transparency: number? }
+type Look = { Color: Color3, Material: Enum.Material }
 
 local WOOD: Look = { Color = Color3.fromRGB(112, 82, 64), Material = Enum.Material.Wood }
 local TRIM: Look = { Color = Color3.fromRGB(138, 80, 54), Material = Enum.Material.Wood }
@@ -34,7 +28,6 @@ local BARK: Look = { Color = Color3.fromRGB(94, 74, 64), Material = Enum.Materia
 local IRON: Look = { Color = Color3.fromRGB(116, 112, 116), Material = Enum.Material.SmoothPlastic }
 local BLADE: Look = { Color = Color3.fromRGB(196, 200, 208), Material = Enum.Material.SmoothPlastic }
 local STEEL: Look = { Color = Color3.fromRGB(84, 87, 92), Material = Enum.Material.SmoothPlastic }
-local GLASS: Look = { Color = Color3.fromRGB(225, 240, 246), Material = Enum.Material.Glass, Transparency = 0.5 }
 local LEATHER: Look = { Color = Color3.fromRGB(122, 72, 48), Material = Enum.Material.Leather }
 local RED: Look = { Color = Color3.fromRGB(200, 44, 48), Material = Enum.Material.SmoothPlastic }
 local LEAF: Look = { Color = Color3.fromRGB(84, 132, 62), Material = Enum.Material.SmoothPlastic }
@@ -54,8 +47,6 @@ local function add(model: Model, look: Look, size: Vector3, x: number, y: number
 	block.CFrame = CFrame.new(x, y + size.Y / 2, 0)
 	block.Color = look.Color
 	block.Material = look.Material
-	block.Transparency = look.Transparency or 0
-	block.CastShadow = not look.Transparency
 	block.Anchored = true
 	block.Parent = model
 	return block
@@ -68,116 +59,79 @@ local function addRoll(model: Model, look: Look, length: number, width: number, 
 	return roll
 end
 
--- A frame around an opening, with glass in it if it's a window.
-local function addFrame(model: Model, name: string): ()
-	local def = PartDefs[name]
-	local size, side, depth = def.Opening :: Vector2, FRAME.X, FRAME.Y
-	add(model, TRIM, Vector3.new(side, size.Y, depth), (side - size.X) / 2, 0)
-	add(model, TRIM, Vector3.new(side, size.Y, depth), (size.X - side) / 2, 0)
-	add(model, TRIM, Vector3.new(size.X - side * 2, side, depth), 0, size.Y - side)
-	if not def.IsDoor then
-		add(model, TRIM, Vector3.new(size.X - side * 2, side, depth), 0, 0)
-		add(model, GLASS, Vector3.new(size.X - side * 2, size.Y - side * 2, side), 0, side)
+-- An upright triangle with its square corner at a point, going this far across and up from it.
+local function addTriangle(model: Model, x: number, y: number, across: number, up: number): ()
+	if math.abs(across) < 0.01 then
+		return
 	end
+	local block = add(model, WOOD, Vector3.new(THICKNESS, math.abs(up), math.abs(across)), 0, 0, "WedgePart")
+	local rise, run = Vector3.yAxis * math.sign(up), Vector3.xAxis * -math.sign(across)
+	block.CFrame = CFrame.fromMatrix(Vector3.new(x + across / 2, y + up / 2, 0), rise:Cross(run), rise, run)
 end
 
--- A wall along X, split up at the sides of its openings so there's a hole behind each.
--- Its blocks say which opening they belong to.
-local function addWall(model: Model, size: Vector3, openings: { Grid.Opening }, isTriangle: boolean): ()
-	local sides: { number } = { 0, size.X }
-	for _, opening in openings do
-		table.insert(sides, opening.X)
-		table.insert(sides, opening.X + (PartDefs[opening.N].Opening :: Vector2).X)
-	end
-	table.sort(sides)
-	local rising = table.clone(openings)
-	table.sort(rising, function(a: Grid.Opening, b: Grid.Opening)
-		return a.Y < b.Y
+-- A door's frame, from its near side. The top one hangs just below the deck, so it's passed through.
+local function addFrame(model: Model, name: string, levels: { Grid.Level }): ()
+	local width, bottom, top = PartDefs[name].Opening :: number, levels[1].Height, levels[#levels].Height
+	local side = Vector3.new(FRAME.X, top - bottom, FRAME.Z)
+	add(model, TRIM, side, side.X / 2, bottom)
+	add(model, TRIM, side, width - side.X / 2, bottom)
+	add(model, TRIM, Vector3.new(width - side.X * 2, FRAME.Y, FRAME.Z), width / 2, top - FRAME.Y).CanCollide = false
+end
+
+-- Goes along X, and is split up by its doors. Its blocks say which door they belong to.
+local function addPartition(model: Model, levels: { Grid.Level }, openings: { Grid.Opening }): ()
+	local sorted = table.clone(openings)
+	table.sort(sorted, function(a: Grid.Opening, b: Grid.Opening)
+		return a.X < b.X
 	end)
 
-	local function getTop(x: number): number
-		return if isTriangle then size.Y * x / size.X else size.Y
-	end
-	for i = 1, #sides - 1 do
-		local from, to = sides[i], sides[i + 1]
-		local width, x = to - from, (from + to - size.X) / 2
-		if width < 0.01 then
-			continue
-		end
+	for i = 0, #sorted do
+		local before, after = sorted[i], sorted[i + 1]
+		local near = before and before.X + PartDefs[before.N].Opening :: number
+		for j = 1, #levels - 1 do
+			local low, high = levels[j], levels[j + 1]
+			local height = high.Height - low.Height
+			local lowFrom, highFrom = near or low.From, near or high.From
+			local lowTo, highTo = after and after.X or low.To, after and after.X or high.To
+			local from, to = math.max(lowFrom, highFrom), math.min(lowTo, highTo)
+			if to - from > 0.01 then
+				add(model, WOOD, Vector3.new(to - from, height, THICKNESS), (from + to) / 2, low.Height)
+			end
 
-		local y, top = 0, getTop(from)
-		local function fill(height: number)
-			if height > y then
-				add(model, WOOD, Vector3.new(width, height - y, THICKNESS), x, y)
+			-- What's left where an end leans, which is further out either at the bottom or at the top
+			for _, ends in { { from, lowFrom, highFrom }, { to, lowTo, highTo } } do
+				local x, lean = ends[1], ends[2] + ends[3] - 2 * ends[1]
+				if ends[3] == x then
+					addTriangle(model, x, low.Height, lean, height)
+				else
+					addTriangle(model, x, high.Height, lean, -height)
+				end
 			end
-		end
-		for _, opening in rising do
-			local hole = PartDefs[opening.N].Opening :: Vector2
-			if opening.X <= from and opening.X + hole.X >= to then
-				fill(opening.Y)
-				y = opening.Y + hole.Y
-			end
-		end
-		fill(top)
-		if isTriangle then
-			local slope = Vector3.new(THICKNESS, getTop(to) - top, width)
-			add(model, WOOD, slope, x, top, "WedgePart").CFrame *= CFrame.Angles(0, math.pi / 2, 0)
 		end
 	end
 
-	-- Round ends close the corners between walls
-	for x = if isTriangle then 1 else -1, 1, 2 do
-		local post = addRoll(model, WOOD, size.Y - 0.02, THICKNESS, 0, 0)
-		post.CFrame = CFrame.new(x * size.X / 2, post.Size.X / 2, 0) * CFrame.Angles(0, 0, math.pi / 2)
+	-- Round ends close the corners between partitions. The ones in the hull lean instead.
+	local bottom, top = levels[1], levels[#levels]
+	for _, ends in { { bottom.From, top.From }, { bottom.To, top.To } } do
+		if ends[1] == ends[2] then
+			local post = addRoll(model, WOOD, top.Height - bottom.Height - 0.02, THICKNESS, 0, 0)
+			post.CFrame = CFrame.new(ends[1], bottom.Height + post.Size.X / 2, 0) * CFrame.Angles(0, 0, math.pi / 2)
+		end
 	end
 
 	for i, opening in openings do
 		local frame = Instance.new("Model")
-		addFrame(frame, opening.N)
+		addFrame(frame, opening.N, levels)
 		for _, block in frame:GetChildren() :: { any } do
-			block.CFrame = Grid.GetOpeningOffset(size.X, opening) * block.CFrame
+			block.CFrame += Vector3.xAxis * opening.X
 			block:SetAttribute("Opening", i)
 			block.Parent = model
 		end
 	end
 end
 
--- Rises along Z. It lies on top of what's below it, and its high end is cut off straight.
-local function addSlope(model: Model, size: Vector3): ()
-	local angle = math.atan2(size.Y, size.Z)
-	local length = Vector2.new(size.Y, size.Z).Magnitude + THICKNESS * math.tan(angle)
-	add(model, TRIM, Vector3.new(size.X, THICKNESS, length), 0, 0).CFrame = CFrame.new(0, 0, -size.Z / 2)
-		* CFrame.Angles(-angle, 0, 0)
-		* CFrame.new(0, THICKNESS / 2, length / 2)
-end
-
-local builders: { [string]: (Model, Vector3, { Grid.Opening }) -> () } = {
-	Wall = function(model, size, openings)
-		addWall(model, size, openings, false)
-	end,
-
-	Wedge = function(model, size, openings)
-		addWall(model, size, openings, true)
-	end,
-
-	Floor = function(model, size)
-		if size.Y > 0 then
-			addSlope(model, size)
-		else
-			-- Hangs below its floor, and just under the tops of the walls there so they don't flicker
-			add(model, BIRCH, Vector3.new(size.X, THICKNESS, size.Z), 0, -0.52)
-		end
-	end,
-
-	TriangleFloor = function(model, size)
-		-- A wedge on its side, with its square corner at the low end of X and Z
-		add(model, BIRCH, Vector3.new(THICKNESS, size.X, size.Z), 0, 0, "WedgePart").CFrame =
-			CFrame.fromMatrix(Vector3.new(0, -0.27, 0), Vector3.yAxis, Vector3.xAxis, -Vector3.zAxis)
-	end,
-
-	Stairs = function(model)
-		add(model, WOOD, Vector3.new(3, WALL, 9), 0, 0, "WedgePart")
-	end,
+local builders: { [string]: (Model, { Grid.Level }, { Grid.Opening }) -> () } = {
+	Partition = addPartition,
 
 	Chest = function(model)
 		-- The panels run through it and stick out just enough to show on both sides
@@ -185,13 +139,6 @@ local builders: { [string]: (Model, Vector3, { Grid.Opening }) -> () } = {
 		add(model, PANEL, Vector3.new(6, 1.5, 2), 0, 0.5)
 		add(model, PANEL, Vector3.new(5, 1.5, 3), 0, 0.5)
 		add(model, PANEL, Vector3.new(5, 2.5, 2), 0, 0)
-	end,
-
-	Truss = function(model)
-		-- Trusses only come in multiples of 2, so plates make up the rest
-		add(model, STEEL, Vector3.new(2, 0.5, 2), 0, 0)
-		add(model, STEEL, Vector3.new(2, 8, 2), 0, 0.5, "TrussPart")
-		add(model, STEEL, Vector3.new(2, WALL - 8.54, 2), 0, 8.5)
 	end,
 
 	-- Items and tools. The first block is the one that's held.
@@ -271,13 +218,13 @@ local builders: { [string]: (Model, Vector3, { Grid.Opening }) -> () } = {
 	end,
 }
 
--- What's drawn needs a size (see Grid.GetSize), and walls also their doors and windows.
-function PartModels.Create(name: string, size: Vector3?, openings: { Grid.Opening }?): Model
+-- Partitions need a shape (see Grid.GetLevels), and so do their doors to be as high.
+function PartModels.Create(name: string, levels: { Grid.Level }?, openings: { Grid.Opening }?): Model
 	local model = Instance.new("Model")
 	if builders[name] then
-		builders[name](model, size or EXAMPLES[name], openings or {})
+		builders[name](model, levels or EXAMPLE, openings or {})
 	elseif PartDefs[name] and PartDefs[name].Opening then
-		addFrame(model, name)
+		addFrame(model, name, levels or EXAMPLE)
 	else
 		local def = ItemDefs[name]
 		local footprint = def and def.Size
@@ -289,7 +236,7 @@ end
 
 -- Something on a ship, where it goes relative to the center of the deck's surface.
 function PartModels.CreatePart(ship: Grid.Ship, part: Grid.Part): Model
-	local model = PartModels.Create(part.N, Grid.GetSize(part), part.Openings)
+	local model = PartModels.Create(part.N, part.X2 and Grid.GetLevels(ship.Class, part), part.Openings)
 	model:PivotTo(Grid.GetOffset(ship, part))
 	return model
 end

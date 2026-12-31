@@ -104,9 +104,10 @@ Every island on the Ring Map displays a **Security Rating** (e.g., `1.0` down to
 Inspired by Lithmere's open-water travel, with a seamless visual arrival at the destination island.
 
 - **Private Crossing:**
-  - While in transit, a crew sees only its own ship, the open ocean, and local threats, never the island or other transiting ships.
-  - When transit finishes, the ship reaches the island's **outer harbor approach** (a brief sail-in where the island and docked ships come into view).
+  - While in transit, a crew sees only its own ship, the open ocean, and local threats, never other transiting ships. The island ahead fades in on the horizon and gets closer.
+  - When transit finishes, the ship reaches the island's **outer harbor approach** (a brief sail-in where docked ships come into view).
 - **Vessels:** Regular **boats** for now (airships were considered earlier and remain parked).
+- **Sea:** Real waves that gently rock ships, calmer in harbor. How rough it is differs per crew, so storms can come later.
 - **Social Isolation:**
   - While in **Transit**, players are placed in a **separate chat channel** (talking only with their own crew/transit group) and see a **crew-only player list / leaderboard**.
   - Upon **entering the island/harbor**, chat and the player list merge with all other players/ships on that island (and split back into crew-only upon departing).
@@ -126,26 +127,21 @@ Inspired by Lithmere's open-water travel, with a seamless visual arrival at the 
   - Additional decorations can be purchased at the Citadel.
   - Permanent decorations and ship upgrades are always bolted down and safe.
 - **Ship Building:**
-  - An in-game editor places primitives (walls, floors, windows, etc.) on a visible grid of 1 stud squares.
-  - Pieces are picked from a catalog with tabs for wooden and structural ones.
-  - The tools are a row of slots above the hotbar, in the same style: the ship's wood and what the piece will cost, the catalog (Q), removing (X), rotating (R), height (T) and floor (F). Ones that do nothing for the selected piece are greyed out. Pressing X again goes back to the last piece.
+  - An in-game editor places pieces (partitions, chests, etc.) on a visible grid of 1 stud squares.
+  - Pieces are picked from a catalog, with tabs for each material.
+  - The tools are a row of slots above the hotbar, in the same style: the ship's wood and what the piece will cost, the catalog (Q), removing (X), rotating (R), and switching between the deck and the hold (F). Ones that do nothing for the selected piece are greyed out. Pressing X again goes back to the last piece.
   - Players can build whenever they're on the ship, including while it sails in.
   - Pieces cost wood, which is chopped on islands and carried back to the ship.
-  - Walls are drawn from one corner of the grid to another at any angle, so they can follow the ship's edge. The next one goes on from where the last ended.
-  - Wedges are drawn the same way, but rise from nothing to full height, for gables and the like.
-  - Floors and roofs are the same piece, drawn as a rectangle that's flat or sloped. Triangular ones fill in corners.
-  - Walls and slopes come in a few heights, in steps of 3 studs. Bigger pieces cost more.
-  - Doors and windows are cut out of walls that are already there, and removing one fills the wall back up. Windows are square or rectangular, in a wooden frame. Other materials may come later.
-  - The wood is dark, with lighter floors and reddish roofs.
-  - Ships can have several floors, set per hull. The starter hull supports 2.
+  - Nothing is walled in or roofed over on deck. The hold below is divided up with partitions, which are only offered while building down there.
+  - Partitions are drawn from one corner of the grid to another at any angle. The next one goes on from where the last ended. Longer ones cost more.
+  - They always reach up to the deck, and ends drawn to the side of the hold follow the curve of the hull, without gaps or anything showing outside.
+  - Doorways are cut out of partitions that are already there, and removing one fills the partition back up. Other materials may come later.
+  - The wood is dark, with reddish frames.
   - Each hull's grid follows the shape of its deck. The masts, the wheel and the hatch take up their squares, and the raised bow is kept free for spawning.
-  - The hold below deck can be built in too, and is just high enough to stand in. Only heights that fit are offered there, starting with the full height of the hold. A ladder leads down through the hatch, and the deck is hidden for whoever's below it.
+  - The hold is just high enough to stand in. Furniture and items go there or on deck, wherever they fit. A ladder leads down through the hatch, and the deck is hidden for whoever's below it.
   - Part of the hold is reserved for the wood pallet. Logs go there by themselves when whoever carries them comes aboard, and its menu lets the crew take them back out.
   - If a hull or the rules change, ships that no longer fit are taken apart: materials are refunded, and chests and items are moved to where there's room.
-  - Trusses are columns that players can climb.
-  - Upper floors need a full wall or truss below or another floor beside them. Nothing collapses when one is removed.
-  - Only floors, slopes and wedges go on top of the highest floor's walls, as its roof.
-  - Bigger hulls can eventually be bought, with more floors, more space and different stats.
+  - Bigger hulls can eventually be bought, with more space and different stats.
   - Only the captain can build, but a permission panel in the editor lets them give others access and take it back, even from players who aren't there. Moving placed items counts as building.
   - EVE-style customization (rigs and such) is future content.
 - **Gathering & Carrying:**

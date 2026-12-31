@@ -38,11 +38,11 @@ local function createCrawl(root: BasePart): LinearVelocity
 	return crawl
 end
 
--- Where the deck we're lying on is, while it's sailing in.
-local function getSailingDeck(): CFrame?
+-- Of the ship we're lying on.
+local function getDeckVelocity(): Vector3
 	local captainId = Ships.GetAboard(player)
 	local ship = captainId and Ships.Get(captainId)
-	return if ship and ship:GetAttribute("Phase") == "Docking" then ship:GetPivot() else nil
+	return if ship and ship.PrimaryPart then ship.PrimaryPart.AssemblyLinearVelocity else Vector3.zero
 end
 
 local function onKnocked(dyingAt: number): ()
@@ -53,24 +53,18 @@ local function onKnocked(dyingAt: number): ()
 	local humanoid = character:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local root = character.PrimaryPart :: BasePart
 	local crawl = createCrawl(root)
+	humanoid.EvaluateStateMachine = false -- It would move us along with ships on top of the crawl
 	root.AssemblyAngularVelocity = -root.CFrame.RightVector * FALL_SPEED -- Or they'd slump down sitting
-	local lastDeck: CFrame?
 	while player:GetAttribute("Knocked") == dyingAt do
-		-- Ships only carry those who stand, so bodies have to be moved along
-		local deck = getSailingDeck()
-		if deck and lastDeck then
-			character:PivotTo(deck * lastDeck:Inverse() * character:GetPivot())
-		end
-		lastDeck = deck
-
 		timeLeft:set(math.max(0, math.ceil(dyingAt - workspace:GetServerTimeNow())))
-		local direction = humanoid.MoveDirection
-		crawl.Enabled = direction.Magnitude > 0
-		crawl.PlaneVelocity = Vector2.new(direction.X, direction.Z) * CRAWL_SPEED
+		local direction, deck = humanoid.MoveDirection, getDeckVelocity()
+		crawl.Enabled = direction.Magnitude > 0 or deck.Magnitude > 0 -- Or we'd slide around on it
+		crawl.PlaneVelocity = Vector2.new(direction.X, direction.Z) * CRAWL_SPEED + Vector2.new(deck.X, deck.Z)
 		RunService.PreSimulation:Wait()
 	end
 
 	crawl:Destroy()
+	humanoid.EvaluateStateMachine = true
 	ProximityPromptService.Enabled = true
 	timeLeft:set(nil)
 end

@@ -2,10 +2,17 @@
 -- A flat island with something of everything, for testing. Delete this once there's real terrain.
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Backdrop = require(ReplicatedStorage:WaitForChild("Backdrop"))
+local SeaService = require(script.Parent:WaitForChild("SeaService"))
 
 local RADIUS = 270
-local HEIGHT = 6.5 -- Level with the decks
-local DOCK_HEIGHT = 4.5
+local SIDES = 48
+local SAMPLE_RADIUS = 870 -- Of the island in the backdrop sample, which is a lot bigger than this one
+local HEIGHT = 4 -- Level with the decks
+local DOCK_HEIGHT = 2
 local DOCK_DISTANCE = 308
 
 local BARK = Color3.fromRGB(62, 54, 64)
@@ -76,6 +83,20 @@ local RESOURCES: { [string]: { Count: number, Create: (Model, Vector3) -> () } }
 	Treasure = { Count = 8, Create = createTreasure },
 }
 
+-- Its side, which is all of it that the sea touches.
+local function addShore(): ()
+	local points: { Vector3 }, quads: { { number } } = {}, {}
+	for i = 0, SIDES - 1 do
+		local angle = i / SIDES * 2 * math.pi
+		local side = Vector3.new(math.cos(angle), 0, math.sin(angle)) * RADIUS
+		table.insert(points, side + Vector3.yAxis * HEIGHT)
+		table.insert(points, side * 1.001 - Vector3.yAxis * HEIGHT)
+		local a, b = i * 2 + 1, (i + 1) % SIDES * 2 + 1
+		table.insert(quads, { a, b, b + 1, a + 1 })
+	end
+	SeaService:SetGround(points, quads)
+end
+
 function PlaceholderIsland:Start(): ()
 	local island = Instance.new("Model")
 	island.Name = "PlaceholderIsland"
@@ -109,6 +130,10 @@ function PlaceholderIsland:Start(): ()
 		end
 	end
 	island.Parent = workspace
+	addShore()
+
+	local sample = ServerStorage:WaitForChild("BackdropSamples"):WaitForChild("2037") :: StringValue
+	Backdrop.SetSample(sample, RADIUS / SAMPLE_RADIUS)
 end
 
 return PlaceholderIsland

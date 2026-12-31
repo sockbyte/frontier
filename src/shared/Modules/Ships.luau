@@ -5,7 +5,7 @@
 local Grid = require(script.Parent:WaitForChild("Grid"))
 
 local HEADROOM = 40 -- How far above the deck still counts as aboard
-local DEPTH = 5.5 -- And below it, for the hold. Swimmers are lower.
+local DEPTH = 5.5 -- And below it, for the hold
 
 local Ships = {}
 

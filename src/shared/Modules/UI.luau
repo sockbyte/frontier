@@ -281,7 +281,7 @@ local function createSilhouette(scope: Scope, icon: ViewportFrame): ViewportFram
 end
 
 -- A picture of an item, ship part or other model, filling its parent. Sways if `isTurning`, so flat
--- parts never face away. All but parts are inside an outline, as some of those are see-through.
+-- parts never face away. All but parts are inside an outline.
 function UI.Icon(scope: Scope, picture: string | Model, isTurning: boolean?): ViewportFrame
 	local isPart = typeof(picture) == "string" and PartDefs[picture] ~= nil
 	local icon = scope:New("ViewportFrame")({

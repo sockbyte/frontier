@@ -48,24 +48,14 @@ local function place(player: Player, name: string, x: number, y: number, f: numb
 	return false
 end
 
-local function draw(
-	player: Player,
-	name: string,
-	x: number,
-	y: number,
-	x2: number,
-	y2: number,
-	f: number,
-	h: number,
-	r: number
-): boolean
+local function draw(player: Player, name: string, x: number, y: number, x2: number, y2: number): boolean
 	local captain, ship = getShip(player)
 	return captain ~= nil
 		and ship ~= nil
 		and Ships.CanBuild(player, captain.UserId, ship)
 		and PartDefs[name] ~= nil
-		and PartDefs[name].Drawn ~= nil
-		and ShipService:PlacePart(captain, Grid.Draw(name, Vector2.new(x, y), Vector2.new(x2, y2), f, h, r), true)
+		and PartDefs[name].Length ~= nil
+		and ShipService:PlacePart(captain, Grid.Draw(name, Vector2.new(x, y), Vector2.new(x2, y2)), true)
 end
 
 -- Returns the captain and the part, if the player may build there.
@@ -91,14 +81,14 @@ local function remove(player: Player, key: string): boolean
 	return captain ~= nil and part ~= nil and PartDefs[part.N] ~= nil and ShipService:RemovePart(captain, key) ~= nil
 end
 
-local function addOpening(player: Player, key: string, name: string, x: number, y: number): boolean
-	local captain, wall = getPart(player, key)
-	return captain ~= nil and wall ~= nil and ShipService:AddOpening(captain, key, { N = name, X = x, Y = y })
+local function addOpening(player: Player, key: string, name: string, x: number): boolean
+	local captain, partition = getPart(player, key)
+	return captain ~= nil and partition ~= nil and ShipService:AddOpening(captain, key, { N = name, X = x })
 end
 
-local function removeOpening(player: Player, key: string, x: number, y: number): boolean
-	local captain, wall = getPart(player, key)
-	return captain ~= nil and wall ~= nil and ShipService:RemoveOpening(captain, key, x, y)
+local function removeOpening(player: Player, key: string, x: number): boolean
+	local captain, partition = getPart(player, key)
+	return captain ~= nil and partition ~= nil and ShipService:RemoveOpening(captain, key, x)
 end
 
 local function setBuilder(captain: Player, userId: number, canBuild: boolean): boolean

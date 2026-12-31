@@ -1,6 +1,6 @@
 --!strict
--- What build mode draws on the ship: the grid, the ghost of what's being placed, and
--- only the floors up to the one being built on. Nobody else sees any of it.
+-- What build mode draws on the ship: the grid and the ghost of what's being placed. The
+-- deck is hidden while building in the hold. Nobody else sees any of it.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -15,8 +15,8 @@ local peek = Fusion.peek :: (any) -> any -- Its own type trips up the checker
 
 local Preview = {}
 
-local ship: Model? = nil -- The one with hidden floors
-local topFloor = math.huge
+local ship: Model? = nil -- The one with a hidden deck
+local isDeckHidden = false
 local added: RBXScriptConnection? = nil
 local lines: WireframeHandleAdornment? = nil
 local ghost: Model? = nil
@@ -57,14 +57,10 @@ local function drawLines(class: string, floor: number): WireframeHandleAdornment
 end
 
 -- The hull's own blocks that cover the hold are tagged.
-local function isHidden(child: Instance): boolean
-	local floor = Grid.GetFloor(child.Name)
-	return if floor then floor > topFloor else topFloor < 1 and child:HasTag("Upper")
-end
-
-local function updateFloors(): ()
+local function updateDeck(): ()
 	for _, child in if ship then (ship :: Model):GetChildren() else {} do
-		local modifier = if isHidden(child) then 1 else 0
+		local isAbove = Grid.GetFloor(child.Name) == 1 or child:HasTag("Upper")
+		local modifier = if isDeckHidden and isAbove then 1 else 0
 		for _, block in if child:IsA("BasePart") then { child } else child:GetChildren() :: { any } do
 			if block:IsA("BasePart") then
 				block.LocalTransparencyModifier = modifier
@@ -80,21 +76,21 @@ local function clearGhost(): ()
 	end
 end
 
--- Hides everything above a floor, or nothing if it's infinite. Only one ship at a time.
-function Preview.ShowFloors(model: Model?, floor: number): ()
-	if model == ship and floor == topFloor then
+-- Hides the deck and everything on it, or shows it again. Only one ship at a time.
+function Preview.HideDeck(model: Model?, isHidden: boolean): ()
+	if model == ship and isHidden == isDeckHidden then
 		return
 	elseif model ~= ship then
-		topFloor = math.huge
-		updateFloors()
+		isDeckHidden = false
+		updateDeck()
 		if added then
 			added:Disconnect()
 		end
 		ship = model
-		added = if model then model.DescendantAdded:Connect(updateFloors) else nil
+		added = if model then model.DescendantAdded:Connect(updateDeck) else nil
 	end
-	topFloor = floor
-	updateFloors()
+	isDeckHidden = isHidden
+	updateDeck()
 end
 
 -- Only until it's shown for another floor.
@@ -115,15 +111,15 @@ function Preview.Stop(): ()
 	Preview.Clear()
 end
 
--- The models of the parts that aren't hidden.
-function Preview.GetVisible(model: Model): { Instance }
-	local visible = {}
+-- The models of the parts on a floor.
+function Preview.GetParts(model: Model, floor: number): { Instance }
+	local parts = {}
 	for _, child in model:GetChildren() do
-		if Grid.GetFloor(child.Name) and not isHidden(child) then
-			table.insert(visible, child)
+		if Grid.GetFloor(child.Name) == floor then
+			table.insert(parts, child)
 		end
 	end
-	return visible
+	return parts
 end
 
 -- Colors a model by whether it can be used, instead of whatever was shown.
@@ -147,7 +143,6 @@ local function showGhost(model: Model, key: string, create: () -> Model, offset:
 		local new = create()
 		for _, block in new:GetChildren() :: { any } do
 			block.CanCollide = false
-			block.Transparency = 0 -- Highlights can skip see-through parts
 		end
 		new.Parent = workspace
 		ghost, ghostKey = new, key
@@ -169,23 +164,21 @@ function Preview.ShowCorner(model: Model, class: string, corner: Vector2, floor:
 end
 
 function Preview.ShowPart(model: Model, data: Grid.Ship, part: Grid.Part, isAllowed: boolean): ()
-	local size = Grid.GetSize(part)
-	showGhost(model, `{part.N} {size}`, function()
-		return PartModels.Create(part.N, size)
+	showGhost(model, if part.X2 then Grid.GetKey(part) else part.N, function()
+		return PartModels.CreatePart(data, part)
 	end, Grid.GetOffset(data, part), isAllowed)
 end
 
 function Preview.ShowOpening(
 	model: Model,
 	data: Grid.Ship,
-	wall: Grid.Part,
+	partition: Grid.Part,
 	opening: Grid.Opening,
 	isAllowed: boolean
 ): ()
-	local offset = Grid.GetOpeningOffset((Grid.GetSize(wall) :: Vector3).X, opening)
 	showGhost(model, opening.N, function()
-		return PartModels.Create(opening.N)
-	end, Grid.GetOffset(data, wall) * offset, isAllowed)
+		return PartModels.Create(opening.N, Grid.GetLevels(data.Class, partition))
+	end, Grid.GetOffset(data, partition) * CFrame.new(opening.X, 0, 0), isAllowed)
 end
 
 return Preview

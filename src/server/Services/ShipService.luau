@@ -1,8 +1,6 @@
 --!strict
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 
 local Replion = require(ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Replion"))
 
@@ -114,6 +112,7 @@ function ShipService:Spawn(captain: Player, cframe: CFrame): Model
 
 	local ship = buildHull(data.Class)
 	ship.Name = tostring(captain.UserId)
+	ship:SetAttribute("Class", data.Class)
 	ship.ModelStreamingMode = Enum.ModelStreamingMode.PersistentPerPlayer
 	for _, part in data.Parts do
 		addPart(ship, data, part)
@@ -146,51 +145,6 @@ function ShipService:Despawn(captainId: number): ()
 		replions[captainId]:Destroy()
 		replions[captainId] = nil
 	end
-end
-
---[[
-	Sails a ship to a point, yielding until it gets there. The ship is moved by
-	physics rather than by CFrame, so that it carries whoever is on deck.
-]]
-function ShipService:Sail(ship: Model, goal: CFrame, duration: number): ()
-	local deck = ship.PrimaryPart :: BasePart
-
-	local attachment = Instance.new("Attachment")
-	attachment.Parent = deck
-
-	local position = Instance.new("AlignPosition")
-	position.Mode = Enum.PositionAlignmentMode.OneAttachment
-	position.Attachment0 = attachment
-	position.RigidityEnabled = true
-	position.Position = deck.Position
-	position.Parent = attachment
-
-	local orientation = Instance.new("AlignOrientation")
-	orientation.Mode = Enum.OrientationAlignmentMode.OneAttachment
-	orientation.Attachment0 = attachment
-	orientation.RigidityEnabled = true
-	orientation.CFrame = goal.Rotation
-	orientation.Parent = attachment
-
-	deck.Anchored = false
-	-- Building resets the owner, and a player getting the ship would throw everyone off
-	local keepingOwner = RunService.Heartbeat:Connect(function()
-		if deck:IsDescendantOf(workspace) and deck:GetNetworkOwnershipAuto() then
-			deck:SetNetworkOwner(nil)
-		end
-	end)
-
-	local tween = TweenService:Create(
-		position,
-		TweenInfo.new(duration, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
-		{ Position = goal.Position }
-	)
-	tween:Play()
-	tween.Completed:Wait()
-
-	keepingOwner:Disconnect()
-	deck.Anchored = true
-	attachment:Destroy()
 end
 
 function ShipService:AddMaterials(captain: Player, materials: { [string]: number }, times: number): boolean
@@ -270,7 +224,7 @@ end
 function ShipService:RemovePart(captain: Player, key: string): Grid.Part?
 	local data = PlayerDataService:Get(captain, "Ship") :: Grid.Ship?
 	local part = data and Grid.FindPart(data, key)
-	if not data or not part or not Grid.CanRemove(data, part) then
+	if not data or not part or not Grid.CanRemove(part) then
 		return nil
 	end
 
@@ -289,54 +243,54 @@ function ShipService:RemovePart(captain: Player, key: string): Grid.Part?
 	return part
 end
 
--- Changes a wall's doors and windows, and takes or refunds the difference.
-local function setOpenings(captain: Player, data: Grid.Ship, wall: Grid.Part, openings: { Grid.Opening }): ()
-	local new, changed = Util.deepcopy(data), table.clone(wall)
+-- Changes a partition's doors, and takes or refunds the difference.
+local function setOpenings(captain: Player, data: Grid.Ship, partition: Grid.Part, openings: { Grid.Opening }): ()
+	local new, changed = Util.deepcopy(data), table.clone(partition)
 	changed.Openings = openings
-	new.Parts[table.find(data.Parts, wall) :: number] = changed
-	addMaterials(new, Grid.GetCost(wall), 1)
+	new.Parts[table.find(data.Parts, partition) :: number] = changed
+	addMaterials(new, Grid.GetCost(partition), 1)
 	addMaterials(new, Grid.GetCost(changed), -1)
 	save(captain, new)
 
 	local ship = ShipService:Get(captain.UserId)
 	if ship then
-		(ship:FindFirstChild(Grid.GetKey(wall)) :: Instance):Destroy()
+		(ship:FindFirstChild(Grid.GetKey(partition)) :: Instance):Destroy()
 		addPart(ship, new, changed)
 		showMaterials(ship, new.Materials)
 	end
 end
 
--- Cuts a door or window into the wall with this key.
+-- Cuts a door into the partition with this key.
 function ShipService:AddOpening(captain: Player, key: string, opening: Grid.Opening): boolean
 	local data = PlayerDataService:Get(captain, "Ship") :: Grid.Ship?
-	local wall = data and Grid.FindPart(data, key)
+	local partition = data and Grid.FindPart(data, key)
 	if
 		not data
-		or not wall
-		or not Grid.CanOpen(wall, opening)
+		or not partition
+		or not Grid.CanOpen(partition, opening)
 		or not Grid.CanAfford(data, PartDefs[opening.N].Cost)
 	then
 		return false
 	end
 
-	local openings = table.clone(wall.Openings or {})
+	local openings = table.clone(partition.Openings or {})
 	table.insert(openings, opening)
-	setOpenings(captain, data, wall, openings)
+	setOpenings(captain, data, partition, openings)
 	return true
 end
 
--- Fills up the door or window here.
-function ShipService:RemoveOpening(captain: Player, key: string, x: number, y: number): boolean
+-- Fills up the door here.
+function ShipService:RemoveOpening(captain: Player, key: string, x: number): boolean
 	local data = PlayerDataService:Get(captain, "Ship") :: Grid.Ship?
-	local wall = data and Grid.FindPart(data, key)
-	local index = wall and Grid.FindOpening(wall, x, y)
-	if not data or not wall or not index then
+	local partition = data and Grid.FindPart(data, key)
+	local index = partition and Grid.FindOpening(partition, x)
+	if not data or not partition or not index then
 		return false
 	end
 
-	local openings = table.clone(wall.Openings :: { Grid.Opening })
+	local openings = table.clone(partition.Openings :: { Grid.Opening })
 	table.remove(openings, index)
-	setOpenings(captain, data, wall, openings)
+	setOpenings(captain, data, partition, openings)
 	return true
 end
 

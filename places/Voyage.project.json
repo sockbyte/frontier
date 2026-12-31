@@ -7,7 +7,9 @@
 
     "ReplicatedStorage": {
       "$path": "../src/places/Voyage/ReplicatedStorage",
-      "$ignoreUnknownInstances": true
+      "$ignoreUnknownInstances": true,
+
+      "IslandBackdrop": { "$path": "../src/vendor/IslandBackdrop/IslandBackdrop" }
     },
 
     "ServerScriptService": {
@@ -21,7 +23,8 @@
       "$path": "../src/places/Voyage/ServerStorage",
       "$ignoreUnknownInstances": true,
 
-      "SharedDev": { "$path": "../shared.project.json" }
+      "SharedDev": { "$path": "../shared.project.json" },
+      "BackdropSamples": { "$path": "../src/vendor/IslandBackdrop/BackdropSamples" }
     },
 
     "Players": {

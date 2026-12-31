@@ -2,13 +2,13 @@
 --[[
 	Brings ships into this island's server.
 
-	Each ship gets a berth, which is a direction from the island:
-		Transit  Anchored far out at sea along that direction, on a timer
-		Docking  Moved to the harbor approach, then sails in
+	Each ship gets its dock right away, and goes through these phases (see Course for how):
+		Transit  Out at sea, on a timer. Only its crew can see it, and the island isn't loaded for them.
+		Docking  Sails in
 		Docked   At the island
 
-	A ship's "Phase" and "ArrivesAt" attributes tell clients where it's at. Its
-	crew's session state is "Transit" until it has docked.
+	A ship's "Phase" attribute tells clients which it's in. Its crew's session state is
+	"Transit" until it has docked.
 ]]
 
 local Players = game:GetService("Players")
@@ -26,67 +26,81 @@ local PlayerDataService = require(Services:WaitForChild("PlayerDataService"))
 local PlayerSessionService = require(Services:WaitForChild("PlayerSessionService"))
 local ShipService = require(Services:WaitForChild("ShipService"))
 local VoyageService = require(Services:WaitForChild("VoyageService"))
+local Course = require(ReplicatedStorage:WaitForChild("Course"))
+local SailService = require(script.Parent:WaitForChild("SailService"))
+local SeaService = require(script.Parent:WaitForChild("SeaService"))
 
-local TRANSIT_DISTANCE = 10000 -- From the island's center
-local APPROACH_DISTANCE = 500 -- How far a ship sails to its dock
-local DOCK_TIME = 20
-local SHIP_HEIGHT = 4.5 -- Keeps the hold above the sea, which is at 0
+local FOCUS_DISTANCE = 300 -- Behind the ship. Together with the approach, that's beyond the streaming radius.
 
 local TransitService = {}
 
-local berths: { Model } = {}
 local voyages: { [number]: VoyageDefs.Voyage } = {} -- By captain
 
--- Where a ship waits out its transit, far from the island and the others.
-local function berthAt(berth: number): CFrame
-	return CFrame.Angles(0, berth / Players.MaxPlayers * 2 * math.pi, 0) * CFrame.new(0, SHIP_HEIGHT, TRANSIT_DISTANCE)
+-- Players' games load what's around their focus instead of what's around them.
+local function createFocus(position: Vector3): Part
+	local focus = Instance.new("Part")
+	focus.Name = "Focus"
+	focus.Anchored = true
+	focus.CanCollide = false
+	focus.CanQuery = false
+	focus.CanTouch = false
+	focus.Transparency = 1
+	focus.Position = position
+	return focus
 end
 
--- Every ship has at least one player, so there's always a free berth.
-local function claimBerth(): number
-	local berth = 1
-	while berths[berth] and berths[berth].Parent do
-		berth += 1
-	end
-	return berth
-end
+local nowhere = createFocus(Vector3.yAxis * 10000)
 
--- Sails in from straight behind the dock, so the ship never turns.
-local function dock(ship: Model, captainId: number): ()
-	local goal = DockService:Claim(ship)
-	if not goal then
-		return
-	end
-
-	local move = goal * CFrame.new(0, 0, APPROACH_DISTANCE) * ship:GetPivot():Inverse()
-	ship:PivotTo(move * ship:GetPivot())
+-- Keeps the island from loading for a crew, or lets it.
+local function setIslandLoaded(captainId: number, isLoaded: boolean): ()
+	local ship = ShipService:Get(captainId)
+	local focus = ship and ship:FindFirstChild("Focus") :: BasePart?
 	for _, player in VoyageService:GetCrew(captainId) do
-		local character = player.Character
-		if character then
-			character:PivotTo(move * character:GetPivot())
+		player.ReplicationFocus = if isLoaded then nil else focus
+	end
+end
+
+-- Yields until the ship has docked.
+local function sail(ship: Model, captainId: number, duration: number): ()
+	task.wait(duration)
+	ship:SetAttribute("Phase", "Docking")
+	SeaService:SetState(ship, "Harbor")
+
+	task.wait(Course.MeetTime)
+	setIslandLoaded(captainId, true)
+
+	task.wait(Course.Time - Course.MeetTime)
+	ship:SetAttribute("Phase", "Docked")
+	if ShipService:Get(captainId) == ship then
+		for _, player in VoyageService:GetCrew(captainId) do
+			PlayerSessionService:SetState(player, "Playing")
 		end
 	end
-
-	ship:SetAttribute("Phase", "Docking")
-	ShipService:Sail(ship, goal, DOCK_TIME)
-	ship:SetAttribute("Phase", "Docked")
-	for _, player in VoyageService:GetCrew(captainId) do
-		PlayerSessionService:SetState(player, "Playing")
-	end
 end
 
-local function startTransit(captain: Player, voyage: VoyageDefs.Voyage): ()
-	local berth = claimBerth()
-	local ship = ShipService:Spawn(captain, berthAt(berth))
-	berths[berth] = ship
+-- Yields until there's a dock for the ship. Returns nil if its captain leaves before that.
+local function startTransit(captain: Player, voyage: VoyageDefs.Voyage): Model?
+	local dock = DockService:Claim(captain)
+	if not dock then
+		return nil
+	end
+	local ship = ShipService:Spawn(captain, dock * CFrame.new(0, 0, Course.Length))
+	DockService:Pass(captain, ship)
 	voyages[captain.UserId] = voyage
+
+	local focus = createFocus(dock.Position + dock.ZVector * (Course.Length + FOCUS_DISTANCE))
+	focus.Parent = ship
 
 	local isFirst = #voyage.Visited <= 1
 	local duration = if isFirst then VoyageDefs.FirstTransitTime else VoyageDefs.Rings[voyage.Ring].TransitTime
 	ship:SetAttribute("Phase", "Transit")
 	ship:SetAttribute("Essence", voyage.Essence)
+	ship:SetAttribute("Dock", dock)
 	ship:SetAttribute("ArrivesAt", workspace:GetServerTimeNow() + duration)
-	task.delay(duration, dock, ship, captain.UserId)
+	SeaService:SetState(ship, "Calm")
+	SailService:Launch(ship)
+	task.spawn(sail, ship, captain.UserId, duration)
+	return ship
 end
 
 local function board(player: Player, ship: Model, captainId: number): ()
@@ -103,6 +117,7 @@ local function board(player: Player, ship: Model, captainId: number): ()
 		if color then Color3.fromHex(color) else Util.pickRandomUnique(VoyageDefs.CrewColors, 1)[1]
 	)
 
+	setIslandLoaded(captainId, Course.IsMet(ship))
 	PlayerSessionService:SetState(player, if ship:GetAttribute("Phase") == "Docked" then "Playing" else "Transit")
 
 	local spawnLocation = ship:FindFirstChild("Spawn") :: SpawnLocation
@@ -153,9 +168,9 @@ local function onPlayerReady(player: Player): ()
 			voyage.Essence = VoyageDefs.StartingEssence
 			PlayerDataService:Set(player, "Voyage", voyage)
 		end
-		startTransit(player, voyage)
-		for _, member in VoyageService:GetCrew(captainId) do
-			task.spawn(board, member, ShipService:Get(captainId) :: Model, captainId)
+		local newShip = startTransit(player, voyage)
+		for _, member in if newShip then VoyageService:GetCrew(captainId) else {} do
+			task.spawn(board, member, newShip :: Model, captainId)
 		end
 	end
 end
@@ -180,6 +195,7 @@ end
 
 -- CharacterAutoLoads is off in this place, so nobody spawns before their ship does.
 local function onPlayerAdded(player: Player): ()
+	player.ReplicationFocus = nowhere -- So the island doesn't load before the ship has either
 	player.CharacterAdded:Connect(function(character: Model)
 		local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 		humanoid.Died:Once(function()
@@ -201,6 +217,7 @@ local function getPrivateChat(userId: number): number?
 end
 
 function TransitService:Init(): ()
+	nowhere.Parent = workspace
 	PlayerDataService.PlayerDataReady:Connect(onPlayerReady)
 	PlayerDataService.PlayerLeaving:Connect(onPlayerLeaving)
 	Players.PlayerAdded:Connect(onPlayerAdded)

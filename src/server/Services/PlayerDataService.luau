@@ -321,34 +321,6 @@ local function reconcile(data: { [string]: any }, template: any): ()
 	end
 end
 
--- What parts of test ships cost before walls and floors were drawn. Remove before release.
-local OLD_COSTS: { [string]: number } = {
-	Wall = 1,
-	Door = 2,
-	Floor = 1,
-	Roof = 1,
-	RoofSlope = 1,
-	Window = 1,
-	ReinforcedWindow = 2,
-	SteelWindow = 3,
-	EdgelessGlass = 3,
-	EdgelessGlassSlope = 2,
-	SmallEdgelessGlass = 2,
-	LargeEdgelessGlass = 5,
-	SteelBeam = 3,
-	LargeSteelBeam = 5,
-}
-
-local function refundOldParts(ship: Grid.Ship): ()
-	for i = #ship.Parts, 1, -1 do
-		local part = ship.Parts[i]
-		if OLD_COSTS[part.N] and not part.X2 then
-			ship.Materials.Wood = (ship.Materials.Wood or 0) + OLD_COSTS[part.N]
-			table.remove(ship.Parts, i)
-		end
-	end
-end
-
 local function onPlayerAdded(player: Player)
 	local profile = PlayerStore:StartSessionAsync(`{player.UserId}`, {
 		Cancel = function()
@@ -374,7 +346,6 @@ local function onPlayerAdded(player: Player)
 
 			reconcile(slotData, SLOT_DATA_TEMPLATE)
 			reconcile(slotData.Voyage, VoyageDefs.Docked)
-			refundOldParts(slotData.Ship)
 			Grid.Refit(slotData.Ship)
 		end
 

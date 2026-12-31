@@ -19,7 +19,6 @@ local Carry = require(Modules:WaitForChild("Carry"))
 local Grid = require(Modules:WaitForChild("Grid"))
 local ItemDefs = require(Modules:WaitForChild("ItemDefs"))
 local PartDefs = require(Modules:WaitForChild("PartDefs"))
-local ShipDefs = require(Modules:WaitForChild("ShipDefs"))
 local Ships = require(Modules:WaitForChild("Ships"))
 local UI = require(Modules:WaitForChild("UI"))
 local Util = require(Modules:WaitForChild("Util"))
@@ -44,7 +43,6 @@ local state: BuildMenu.State = {
 	IsCatalogOpen = scope:Value(true),
 	Selected = scope:Value(nil :: string?),
 	Floor = scope:Value(1),
-	Height = scope:Value(1),
 	Cost = scope:Value(nil :: number?),
 	Crew = scope:Value({} :: { number }),
 }
@@ -55,9 +53,9 @@ BuildController.Problem = scope:Value("" :: string?)
 local captainId: number? = nil -- Whose ship they're on
 local pointer = Vector2.zero -- In the viewport
 local rotation = 0
-local lastPart: string? = nil -- The last one they selected
+local lastPart: string? = nil -- The last one they selected, if it's for this floor
 local moving: string? = nil -- The key of the item being moved
-local drawingFrom: Vector2? = nil -- The corner a wall or floor starts at
+local drawingFrom: Vector2? = nil -- The corner a partition starts at
 local act: (() -> ())? = nil -- What a click does right now
 
 local function send(request: any, ...: any): ()
@@ -80,18 +78,21 @@ end
 
 local function setFloor(floor: number): ()
 	drawingFrom = nil
-	if (floor == 0) ~= (peek(state.Floor) == 0) then
-		state.Height:set(1) -- Other heights fit in the hold
+	if lastPart and not Grid.IsForFloor(lastPart, floor) then
+		if peek(state.Selected) == lastPart then
+			state.Selected:set(nil)
+		end
+		lastPart = nil
 	end
 	state.Floor:set(floor)
 	Preview.ShowGrid(Ships.Get(captainId :: number) :: Model, (peek(state.Ship) :: Grid.Ship).Class, floor)
 end
 
 -- The floor the player is on.
-local function getFloor(ship: Model, class: string): number
+local function getFloor(ship: Model): number
 	local deck, character = ship.PrimaryPart :: BasePart, player.Character :: Model
 	local height = deck.CFrame:PointToObjectSpace(character:GetPivot().Position).Y - deck.Size.Y / 2
-	return math.clamp(math.floor(height / Grid.FloorHeight) + 1, 0, ShipDefs[class].Floors)
+	return if height < 0 then 0 else 1
 end
 
 local function stop(): ()
@@ -115,14 +116,13 @@ function BuildController:Toggle(): ()
 	state.Selected:set(nil)
 	UI.Menu:set("Build")
 	state.IsBuilding:set(true)
-	setFloor(getFloor(Ships.Get(captainId :: number) :: Model, (peek(state.Ship) :: Grid.Ship).Class))
+	setFloor(getFloor(Ships.Get(captainId :: number) :: Model))
 end
 
 local function selectPart(name: string): ()
 	moving, drawingFrom = nil, nil
-	if PartDefs[name] and name ~= lastPart then
+	if PartDefs[name] then
 		lastPart = name
-		state.Height:set(1)
 	end
 	state.Selected:set(if peek(state.Selected) == name then nil else name)
 end
@@ -142,18 +142,8 @@ local function rotate(): ()
 	rotation = (rotation + 1) % 4
 end
 
-local function nextHeight(): ()
-	local selected = peek(state.Selected)
-	local heights = PartDefs[selected or ""]
-		and Grid.GetHeights((peek(state.Ship) :: Grid.Ship).Class, selected, peek(state.Floor))
-	if heights then
-		state.Height:set(peek(state.Height) % #heights + 1)
-	end
-end
-
--- Goes one past the highest floor, for its roof, and then down to the hold.
 local function nextFloor(): ()
-	setFloor((peek(state.Floor) + 1) % (ShipDefs[(peek(state.Ship) :: Grid.Ship).Class].Floors + 2))
+	setFloor(1 - peek(state.Floor))
 end
 
 -- Where the center of the deck's surface is.
@@ -176,7 +166,7 @@ end
 local function getHovered(ray: Ray, ship: Model, data: Grid.Ship): (Grid.Part?, RaycastResult?)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = Preview.GetVisible(ship)
+	params.FilterDescendantsInstances = Preview.GetParts(ship, peek(state.Floor))
 	local hit = workspace:Raycast(ray.Origin, ray.Direction * REACH, params)
 	return hit and Grid.FindPart(data, (hit.Instance.Parent :: Instance).Name), hit
 end
@@ -207,7 +197,7 @@ local function aimThing(ship: Model, data: Grid.Ship, ray: Ray, name: string): (
 		else nil
 end
 
--- Walls go on from where the last one ended, until they click there again.
+-- Partitions go on from where the last one ended, until they click there again.
 local function aimDrawing(ship: Model, data: Grid.Ship, ray: Ray, name: string): (() -> ())?
 	local point = getPoint(ray, ship, data.Class)
 	if not point then
@@ -215,7 +205,7 @@ local function aimDrawing(ship: Model, data: Grid.Ship, ray: Ray, name: string):
 		return nil
 	end
 
-	local def, floor, from = PartDefs[name], peek(state.Floor), drawingFrom
+	local floor, from = peek(state.Floor), drawingFrom
 	local corner = Grid.SnapCorner(data, point, floor)
 	if not from or from == corner then
 		Preview.ShowCorner(ship, data.Class, corner, floor)
@@ -224,35 +214,33 @@ local function aimDrawing(ship: Model, data: Grid.Ship, ray: Ray, name: string):
 		end
 	end
 
-	local heights = Grid.GetHeights(data.Class, name, floor)
-	local height = if heights then heights[peek(state.Height)] else 0
-	local part = Grid.Draw(name, from, corner, floor, height, rotation)
+	local part = Grid.Draw(name, from, corner)
 	local isAllowed = Grid.CanPlace(data, part) and Grid.CanAfford(data, Grid.GetCost(part))
 	Preview.ShowPart(ship, data, part, isAllowed)
 	state.Cost:set(Grid.GetCost(part).Wood)
 	return if isAllowed
 		then function()
-			send(BuildNetworking.Draw, name, from.X, from.Y, corner.X, corner.Y, floor, height, rotation)
-			drawingFrom = if def.Drawn == "Line" then corner else nil
+			send(BuildNetworking.Draw, name, from.X, from.Y, corner.X, corner.Y)
+			drawingFrom = corner
 		end
 		else nil
 end
 
 local function aimOpening(ship: Model, data: Grid.Ship, ray: Ray, name: string): (() -> ())?
-	local wall, hit = getHovered(ray, ship, data)
-	local def = wall and PartDefs[wall.N]
-	if not wall or not hit or not def or def.Drawn ~= "Line" then
+	local partition, hit = getHovered(ray, ship, data)
+	local def = partition and PartDefs[partition.N]
+	if not partition or not hit or not def or not def.Length then
 		Preview.Clear()
 		return nil
 	end
 
-	local offset = getSurface(ship) * Grid.GetOffset(data, wall)
-	local opening = Grid.SnapOpening(name, wall, offset:PointToObjectSpace(hit.Position))
-	local isAllowed = Grid.CanOpen(wall, opening) and Grid.CanAfford(data, PartDefs[name].Cost)
-	Preview.ShowOpening(ship, data, wall, opening, isAllowed)
+	local offset = getSurface(ship) * Grid.GetOffset(data, partition)
+	local opening = Grid.SnapOpening(name, partition, offset:PointToObjectSpace(hit.Position))
+	local isAllowed = Grid.CanOpen(partition, opening) and Grid.CanAfford(data, PartDefs[name].Cost)
+	Preview.ShowOpening(ship, data, partition, opening, isAllowed)
 	return if isAllowed
 		then function()
-			send(BuildNetworking.AddOpening, Grid.GetKey(wall), name, opening.X, opening.Y)
+			send(BuildNetworking.AddOpening, Grid.GetKey(partition), name, opening.X)
 		end
 		else nil
 end
@@ -265,9 +253,9 @@ local function aimRemove(ship: Model, data: Grid.Ship, ray: Ray): (() -> ())?
 		if opening then
 			Preview.ShowOpening(ship, data, part, opening, false)
 			return function()
-				send(BuildNetworking.RemoveOpening, key, opening.X, opening.Y)
+				send(BuildNetworking.RemoveOpening, key, opening.X)
 			end
-		elseif PartDefs[part.N] and Grid.CanRemove(data, part) then
+		elseif PartDefs[part.N] and Grid.CanRemove(part) then
 			Preview.Highlight(ship:FindFirstChild(key) :: Model, false)
 			return function()
 				send(BuildNetworking.Remove, key)
@@ -308,7 +296,7 @@ local function aim(ship: Model, data: Grid.Ship): (() -> ())?
 	end
 
 	local def = PartDefs[name]
-	local aimAt: (Model, Grid.Ship, Ray, string) -> (() -> ())? = if def and def.Drawn
+	local aimAt: (Model, Grid.Ship, Ray, string) -> (() -> ())? = if def and def.Length
 		then aimDrawing
 		elseif def and def.Opening then aimOpening
 		else aimThing
@@ -342,11 +330,11 @@ local function update(): ()
 	end
 	local ship = aboard and Ships.Get(aboard)
 	if ship and data and peek(state.IsBuilding) then
-		Preview.ShowFloors(ship, peek(state.Floor))
+		Preview.HideDeck(ship, peek(state.Floor) == 0)
 		act = aim(ship, data)
 	else
 		act = nil
-		Preview.ShowFloors(ship, if ship and data and getFloor(ship, data.Class) == 0 then 0 else math.huge)
+		Preview.HideDeck(ship, ship ~= nil and getFloor(ship) == 0)
 	end
 end
 
@@ -379,7 +367,6 @@ function BuildController:Start(): ()
 		ToggleCatalog = toggleCatalog,
 		ToggleRemove = toggleRemove,
 		Rotate = rotate,
-		NextHeight = nextHeight,
 		NextFloor = nextFloor,
 		SetBuilder = function(userId: number, canBuild: boolean)
 			send(BuildNetworking.SetBuilder, userId, canBuild)

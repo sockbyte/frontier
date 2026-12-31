@@ -10,19 +10,10 @@ local remotes = {
 		"Build/Place",
 		{ Net.String, Net.Integer, Net.Integer, Net.Integer, Net.Integer } :: { any }
 	),
-	-- Two corners, floor, height and rotation (see Grid.Draw)
+	-- Two corners (see Grid.Draw)
 	Draw = Net:DefineRequest(
 		"Build/Draw",
-		{
-			Net.String,
-			Net.Integer,
-			Net.Integer,
-			Net.Integer,
-			Net.Integer,
-			Net.Integer,
-			Net.Integer,
-			Net.Integer,
-		} :: { any }
+		{ Net.String, Net.Integer, Net.Integer, Net.Integer, Net.Integer } :: { any }
 	),
 	Move = Net:DefineRequest(
 		"Build/Move",
@@ -30,9 +21,9 @@ local remotes = {
 	),
 	Remove = Net:DefineRequest("Build/Remove", { Net.String :: any }),
 
-	-- Doors and windows, by their wall's key and place in it (see Grid.Opening)
-	AddOpening = Net:DefineRequest("Build/AddOpening", { Net.String, Net.String, Net.Integer, Net.Integer } :: { any }),
-	RemoveOpening = Net:DefineRequest("Build/RemoveOpening", { Net.String, Net.Integer, Net.Integer } :: { any }),
+	-- Doors, by their partition's key and place in it (see Grid.Opening)
+	AddOpening = Net:DefineRequest("Build/AddOpening", { Net.String, Net.String, Net.Integer } :: { any }),
+	RemoveOpening = Net:DefineRequest("Build/RemoveOpening", { Net.String, Net.Integer } :: { any }),
 
 	-- The captain lets a player build (by UserId), or stops them
 	SetBuilder = Net:DefineRequest("Build/SetBuilder", { Net.Integer, Net.Boolean } :: { any }),
