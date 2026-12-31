@@ -27,7 +27,7 @@ local Children = Fusion.Children
 local peek = Fusion.peek :: (any) -> any -- Its own type trips up the checker
 
 local TOOL_SLOTS = Stacks.HotbarSlots
-local SLOT_SIZE = UI.HotbarHeight
+local SLOT_SIZE = UDim2.fromOffset(UI.HotbarHeight, UI.HotbarHeight)
 local MESSAGE_TIME = 2
 local KEYS: { { Enum.KeyCode } } = {
 	{ Enum.KeyCode.One },
@@ -122,36 +122,6 @@ local function press(index: number): ()
 	end
 end
 
--- `isShown` and `selected` can be state.
-local function createSlot(
-	index: number,
-	key: string,
-	isShown: any,
-	selected: any,
-	onClick: (() -> ())?,
-	children: any
-): TextButton
-	return UI.Button(scope, {
-		LayoutOrder = index,
-		BackgroundColor3 = UI.Colors.Slot,
-		Size = UDim2.fromOffset(SLOT_SIZE, SLOT_SIZE),
-		Visible = isShown,
-		[Children] = {
-			UI.Label(scope, { Position = UDim2.fromOffset(5, 3), ZIndex = 2, TextSize = 14, Text = key }),
-			scope:New("Frame")({
-				AnchorPoint = Vector2.new(0, 1),
-				Position = UDim2.fromScale(0, 1),
-				Size = UDim2.new(1, 0, 0, 3),
-				ZIndex = 2,
-				BackgroundColor3 = UI.Colors.Accent,
-				BorderSizePixel = 0,
-				Visible = selected,
-			}),
-			children,
-		} :: any,
-	}, onClick)
-end
-
 local function createToolSlot(index: number): TextButton
 	-- On its own, so the icon is only rebuilt when the tool changes
 	local name = scope:Computed(function(use: Use): string?
@@ -172,21 +142,18 @@ local function createToolSlot(index: number): TextButton
 	local isShown = scope:Computed(function(use: Use)
 		return use(name) ~= nil or use(UI.Menu) == "Inventory"
 	end)
-	return createSlot(index, tostring(index), isShown, isHeld, nil, {
+	return UI.Slot(scope, { LayoutOrder = index, Size = SLOT_SIZE, Visible = isShown }, tostring(index), isHeld, nil, {
 		scope:Computed(function(use: Use, scope: Scope): any
 			local current = use(name)
 			return current and UI.Icon(scope, current)
 		end),
-		UI.Label(scope, {
-			AnchorPoint = Vector2.new(1, 1),
-			Position = UDim2.new(1, -5, 1, -3),
-			ZIndex = 2,
-			TextSize = 14,
-			Text = count,
-			Visible = scope:Computed(function(use: Use)
+		UI.Count(
+			scope,
+			count,
+			scope:Computed(function(use: Use)
 				return use(count) > 1
-			end),
-		}),
+			end)
+		),
 		UI.Zone(scope, index),
 		UI.Drag(scope, name, function()
 			useTool(index)
@@ -224,7 +191,7 @@ local function createMenuSlot(index: number, menu: string, picture: any, key: st
 	local isOpen = scope:Computed(function(use: Use)
 		return use(UI.Menu) == menu
 	end)
-	return createSlot(index, key, true, isOpen, function()
+	return UI.Slot(scope, { LayoutOrder = index, Size = SLOT_SIZE }, key, isOpen, function()
 		press(index)
 	end, {
 		scope:Computed(function(use: Use, scope: Scope): any
@@ -239,16 +206,12 @@ local function createMenuSlot(index: number, menu: string, picture: any, key: st
 			end
 			return icon
 		end),
-		scope:New("Frame")({
-			Size = UDim2.fromScale(1, 1),
-			ZIndex = 3,
-			BackgroundColor3 = UI.Colors.Slot,
-			BackgroundTransparency = 0.3,
-			BorderSizePixel = 0,
-			Visible = scope:Computed(function(use: Use)
+		UI.Shade(
+			scope,
+			scope:Computed(function(use: Use)
 				return use(problem) ~= nil
-			end),
-		}),
+			end)
+		),
 	})
 end
 
@@ -311,7 +274,7 @@ function HotbarController:Start(): ()
 		UI.Screen(scope, "Hotbar", {
 			scope:New("Frame")({
 				AnchorPoint = Vector2.new(0.5, 1),
-				Position = UDim2.new(0.5, 0, 1, -12),
+				Position = UDim2.new(0.5, 0, 1, -UI.Margin),
 				AutomaticSize = Enum.AutomaticSize.XY,
 				BackgroundTransparency = 1,
 				[Children] = { UI.List(scope, Enum.FillDirection.Horizontal, UI.Gap), buttons } :: any,

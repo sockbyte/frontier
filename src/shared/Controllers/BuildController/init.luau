@@ -41,6 +41,7 @@ local state: BuildMenu.State = {
 	Ship = scope:Value(nil :: Grid.Ship?),
 	CanBuild = scope:Value(false),
 	IsBuilding = scope:Value(false),
+	IsCatalogOpen = scope:Value(true),
 	Selected = scope:Value(nil :: string?),
 	Floor = scope:Value(1),
 	Height = scope:Value(1),
@@ -54,6 +55,7 @@ BuildController.Problem = scope:Value("" :: string?)
 local captainId: number? = nil -- Whose ship they're on
 local pointer = Vector2.zero -- In the viewport
 local rotation = 0
+local lastPart: string? = nil -- The last one they selected
 local moving: string? = nil -- The key of the item being moved
 local drawingFrom: Vector2? = nil -- The corner a wall or floor starts at
 local act: (() -> ())? = nil -- What a click does right now
@@ -113,10 +115,24 @@ function BuildController:Toggle(): ()
 	setFloor(getFloor(Ships.Get(captainId :: number) :: Model, (peek(state.Ship) :: Grid.Ship).Class))
 end
 
-local function select(name: string): ()
+local function selectPart(name: string): ()
 	moving, drawingFrom = nil, nil
-	state.Height:set(1)
+	if PartDefs[name] and name ~= lastPart then
+		lastPart = name
+		state.Height:set(1)
+	end
 	state.Selected:set(if peek(state.Selected) == name then nil else name)
+end
+
+local function toggleCatalog(): ()
+	state.IsCatalogOpen:set(not peek(state.IsCatalogOpen))
+end
+
+-- Goes back to the part they were placing.
+local function toggleRemove(): ()
+	if peek(state.CanBuild) then
+		selectPart(peek(state.Selected) == BuildMenu.Remove and lastPart or BuildMenu.Remove)
+	end
 end
 
 local function rotate(): ()
@@ -132,9 +148,7 @@ end
 
 -- Goes one past the highest floor, for its roof, and then down to the hold.
 local function nextFloor(): ()
-	if peek(state.IsBuilding) then
-		setFloor((peek(state.Floor) + 1) % (ShipDefs[(peek(state.Ship) :: Grid.Ship).Class].Floors + 2))
-	end
+	setFloor((peek(state.Floor) + 1) % (ShipDefs[(peek(state.Ship) :: Grid.Ship).Class].Floors + 2))
 end
 
 -- Where the center of the deck's surface is.
@@ -354,21 +368,28 @@ local function updateCrew(): ()
 end
 
 function BuildController:Start(): ()
-	BuildMenu.Create(scope, state, {
-		Select = select,
+	local actions = {
+		Select = selectPart,
+		ToggleCatalog = toggleCatalog,
+		ToggleRemove = toggleRemove,
 		Rotate = rotate,
 		NextHeight = nextHeight,
 		NextFloor = nextFloor,
 		SetBuilder = function(userId: number, canBuild: boolean)
 			send(BuildNetworking.SetBuilder, userId, canBuild)
 		end,
-	})
+	}
+	BuildMenu.Create(scope, state, actions)
 
 	local context = Instance.new("InputContext")
 	context.Name = "Build"
-	Util.createAction(context, "Rotate", { Enum.KeyCode.R }).Pressed:Connect(rotate)
-	Util.createAction(context, "NextHeight", { Enum.KeyCode.T }).Pressed:Connect(nextHeight)
-	Util.createAction(context, "NextFloor", { Enum.KeyCode.F }).Pressed:Connect(nextFloor)
+	for name, key in BuildMenu.Keys do
+		Util.createAction(context, name, { key }).Pressed:Connect(function()
+			if peek(state.IsBuilding) then
+				(actions :: any)[name]()
+			end
+		end)
+	end
 
 	local point = Util.createAction(context, "Point", { Enum.KeyCode.MousePosition, Enum.KeyCode.TouchPosition })
 	point.Type = Enum.InputActionType.ViewportPosition

@@ -15,7 +15,6 @@
         "t": { "$path": "src/packages/t.luau" }
       },
 
-      "Assets": { "$path": "assets" },
       "Components": { "$path": "src/shared/Components" },
       "Controllers": { "$path": "src/shared/Controllers" },
       "LocalScripts": { "$path": "src/shared/LocalScripts" },

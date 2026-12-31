@@ -23,10 +23,12 @@ How to work on this project. These apply to everything below.
 **UI & Art**
 - UI is minimal and modern, nothing super fancy, with no text everywhere explaining what things do.
 - Menus share one look, set by the build menu: a panel on the left with tabs in the accent color, tiles and a footer. Dark mode is the default, and there's a light mode. Only one is open at a time.
-- Items are drawn with a white outline everywhere (dark in light mode).
+- Items are drawn with a white outline everywhere (dark in light mode). Tools and actions get flat, abstract icons instead, never emojis or pictures of parts.
+- The whole UI scales with the screen, from phones to large monitors.
 - Fantastic Frontier art style: simple, blocky shapes (e.g. square logs).
 
 **Ownership**
+- Models live in Studio, not in the code's repository.
 - Terrain and procedural generation are handled by another dev. Build the core logic so it's easy to wire into later.
 
 ---
@@ -91,7 +93,7 @@ Every island on the Ring Map displays a **Security Rating** (e.g., `1.0` down to
    - If you're the only one on your voyage right now, you can also revive yourself once per voyage.
    - You die if nobody revives you within **2 minutes**, or as soon as you give up. If there's nobody left in the server who could help, you die right away.
    - Leaving the game while knocked counts as giving up.
-   - Every death costs the crew **25 Essence** (whether from mobs, transit threats, or PvP). Being knocked doesn't. Voyages start with 100, and gathering earns more.
+   - Every death costs the crew **25 Essence** (whether from mobs, transit threats, or PvP). Being knocked doesn't. Voyages start with 100, and gathering earns more. It isn't shown on screen until its look is decided.
    - If Essence runs out, the voyage forcibly ends and returns you to the Citadel.
    - **Penalty:** A **30% salvage fee** on the loot brought aboard that voyage. Your backpack, your ship, its decorations and materials are safe.
 
@@ -126,6 +128,7 @@ Inspired by Lithmere's open-water travel, with a seamless visual arrival at the 
 - **Ship Building:**
   - An in-game editor places primitives (walls, floors, windows, etc.) on a visible grid of 1 stud squares.
   - Pieces are picked from a catalog with tabs for wooden and structural ones.
+  - The tools are a row of slots above the hotbar, in the same style: the ship's wood and what the piece will cost, the catalog (Q), removing (X), rotating (R), height (T) and floor (F). Ones that do nothing for the selected piece are greyed out. Pressing X again goes back to the last piece.
   - Players can build whenever they're on the ship, including while it sails in.
   - Pieces cost wood, which is chopped on islands and carried back to the ship.
   - Walls are drawn from one corner of the grid to another at any angle, so they can follow the ship's edge. The next one goes on from where the last ended.
@@ -158,6 +161,7 @@ Inspired by Lithmere's open-water travel, with a seamless visual arrival at the 
   - Every crew member gets a random accent color when the voyage starts, different from the rest of the crew's. They keep it until the voyage ends.
   - Your accent color is the accent of your own menus and the color of your name in chat. Later it also marks you wherever the crew is shown, like a crew overview. Off a voyage, menus are orange.
   - Loot on the ship is split between the crew of the voyage it was found on, even if it's sold later or some of them are offline. Nobody outside that crew gets a share. What you find and keep in your backpack is yours.
+  - Selling is off for now: there's no market, and no prices are shown anywhere.
   - Selling everything at once leaves out what's placed on the ship, as it may be decoration. Those are sold one kind at a time.
   - Only a ship's own crew can open its chests.
   - The captain keeps the ship.

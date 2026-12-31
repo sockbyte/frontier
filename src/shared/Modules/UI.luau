@@ -17,10 +17,12 @@ local Util = require(script.Parent:WaitForChild("Util"))
 
 local Children, OnEvent = Fusion.Children, Fusion.OnEvent
 
-local MARGIN = 12
 local TAB_HEIGHT = 60
 local FOOTER_HEIGHT = 76
 local TILE_SIZE = 82
+local FULL_SIZE = Vector2.new(1120, 500) -- Screens smaller than this get smaller menus
+local LARGE_SIZE = Vector2.new(1920, 1080) -- And ones larger than this get larger menus
+local MIN_SCALE = 0.6
 local WINDOW_SIZE = Vector2.new(382, 720) -- At most, which fits four tiles in a row
 local OUTLINE = 0.03 -- Of a picture's size
 local DRAG_SIZE = 56
@@ -32,6 +34,7 @@ type Props = { [any]: any }
 
 local UI = {}
 
+UI.Margin = 12 -- To the sides of the screen
 UI.Gap = 6
 UI.HotbarHeight = 60
 UI.ToolSize = 44
@@ -61,6 +64,18 @@ UI.Colors = {
 }
 
 UI.Font = Font.fromEnum(Enum.Font.GothamMedium)
+local GLYPHS = Font.new("rbxasset://LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons.json")
+
+local viewport = shared:Value(workspace.CurrentCamera.ViewportSize)
+workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+	viewport:set(workspace.CurrentCamera.ViewportSize)
+end)
+
+local scale = shared:Computed(function(use: Use): number
+	local size: Vector2 = use(viewport)
+	local small, large = size / FULL_SIZE, size / LARGE_SIZE
+	return math.max(MIN_SCALE, math.min(1, small.X, small.Y), math.min(large.X, large.Y))
+end)
 
 -- The name of the open menu. They share a place on the screen, so there's only one.
 UI.Menu = shared:Value(nil :: string?)
@@ -89,7 +104,13 @@ function UI.Screen(scope: Scope, name: string, children: any): ScreenGui
 		Name = name,
 		ResetOnSpawn = false,
 		Parent = Players.LocalPlayer:WaitForChild("PlayerGui"),
-		[Children] = children,
+		[Children] = scope:New("Frame")({
+			Size = scope:Computed(function(use: Use)
+				return UDim2.fromScale(1 / use(scale), 1 / use(scale)) -- Still the whole screen once it's scaled
+			end),
+			BackgroundTransparency = 1,
+			[Children] = { scope:New("UIScale")({ Scale = scale }), children },
+		}),
 	}) :: ScreenGui
 end
 
@@ -124,6 +145,17 @@ function UI.Label(scope: Scope, props: Props): TextLabel
 	}, props)
 end
 
+-- A flat icon, filling its parent. `name` is one of Roblox's own (Builder Icons).
+function UI.Glyph(scope: Scope, name: string): TextLabel
+	return UI.Label(scope, {
+		AutomaticSize = Enum.AutomaticSize.None,
+		Size = UDim2.fromScale(1, 1),
+		FontFace = GLYPHS,
+		TextSize = 26,
+		Text = name,
+	})
+end
+
 -- A number on a colored box, for the corner of a tile.
 function UI.Tag(scope: Scope, props: Props): TextLabel
 	return new(scope, "TextLabel", {
@@ -155,6 +187,49 @@ function UI.Button(scope: Scope, props: Props, onClick: (() -> ())?, selected: a
 		[OnEvent("Activated") :: any] = onClick,
 		[Children] = { UI.Corner(scope), children },
 	}, props)
+end
+
+-- A square with a picture in it, like on the hotbar. `key` and `isSelected` can be state.
+function UI.Slot(scope: Scope, props: Props, key: any, isSelected: any, onClick: (() -> ())?, children: any): TextButton
+	props.BackgroundColor3 = UI.Colors.Slot
+	props[Children] = {
+		UI.Label(scope, { Position = UDim2.fromOffset(5, 3), ZIndex = 2, TextSize = 14, Text = key }),
+		scope:New("Frame")({
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.fromScale(0, 1),
+			Size = UDim2.new(1, 0, 0, 3),
+			ZIndex = 2,
+			BackgroundColor3 = UI.Colors.Accent,
+			BorderSizePixel = 0,
+			Visible = isSelected,
+		}),
+		children,
+	}
+	return UI.Button(scope, props, onClick)
+end
+
+-- A number in the corner of a slot. `count` and `isShown` can be state.
+function UI.Count(scope: Scope, count: any, isShown: any?): TextLabel
+	return UI.Label(scope, {
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -5, 1, -3),
+		ZIndex = 2,
+		TextSize = 14,
+		Text = count,
+		Visible = if isShown == nil then true else isShown,
+	})
+end
+
+-- Greys out a slot while `isShown`.
+function UI.Shade(scope: Scope, isShown: any): Frame
+	return scope:New("Frame")({
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 3,
+		BackgroundColor3 = UI.Colors.Slot,
+		BackgroundTransparency = 0.3,
+		BorderSizePixel = 0,
+		Visible = isShown,
+	}) :: Frame
 end
 
 -- A strip of buttons.
@@ -350,7 +425,7 @@ function UI.Drag(
 					Size = UDim2.fromOffset(DRAG_SIZE, DRAG_SIZE),
 					Position = new:Computed(function(use: Use)
 						local current = use(position)
-						return UDim2.fromOffset(current.X, current.Y)
+						return UDim2.fromOffset(current.X / use(scale), current.Y / use(scale))
 					end),
 				})
 				UI.Screen(new, "Drag", icon).DisplayOrder = 1
@@ -457,8 +532,8 @@ function UI.Tab(scope: Scope, name: string, picture: string, isOpen: any, onClic
 	)
 end
 
--- What a footer shows about an item or part: its picture, name and `getStats`. `name` is state.
-function UI.Details(scope: Scope, name: any, getStats: (scope: Scope, name: string) -> any): any
+-- What a footer shows about an item or part: its picture, name and maybe `getStats`. `name` is state.
+function UI.Details(scope: Scope, name: any, getStats: ((scope: Scope, name: string) -> any)?): any
 	return scope:Computed(function(use: Use, scope: Scope): any
 		local item = use(name)
 		return item
@@ -477,7 +552,10 @@ function UI.Details(scope: Scope, name: any, getStats: (scope: Scope, name: stri
 				scope:New("Frame")({
 					Position = UDim2.fromOffset(68, 32),
 					BackgroundTransparency = 1,
-					[Children] = { UI.List(scope, Enum.FillDirection.Horizontal, 12), getStats(scope, item) } :: any,
+					[Children] = {
+						UI.List(scope, Enum.FillDirection.Horizontal, 12),
+						getStats and getStats(scope, item),
+					} :: any,
 				}),
 			}
 	end)
@@ -538,10 +616,10 @@ function UI.Dock(scope: Scope, isShown: any, children: any): Frame
 		Visible = isShown,
 		[Children] = {
 			scope:New("UIPadding")({
-				PaddingTop = UDim.new(0, MARGIN),
-				PaddingBottom = UDim.new(0, MARGIN + UI.HotbarHeight + UI.Gap),
-				PaddingLeft = UDim.new(0, MARGIN),
-				PaddingRight = UDim.new(0, MARGIN),
+				PaddingTop = UDim.new(0, UI.Margin),
+				PaddingBottom = UDim.new(0, UI.Margin + UI.HotbarHeight + UI.Gap),
+				PaddingLeft = UDim.new(0, UI.Margin),
+				PaddingRight = UDim.new(0, UI.Margin),
 			}),
 			scope:New("UIListLayout")({
 				FillDirection = Enum.FillDirection.Horizontal,

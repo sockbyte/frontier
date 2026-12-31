@@ -104,7 +104,7 @@ Iris:Connect(function()
 
 	local ship = data:Get("Ship")
 	Iris.Text({
-		`{data:Get("Lunari")} Lunari, essence {voyage.Essence}, ship parts {#ship.Parts}, wood {ship.Materials.Wood or 0}`,
+		`Essence {voyage.Essence}, ship parts {#ship.Parts}, wood {ship.Materials.Wood or 0}`,
 	})
 
 	local backpack = {}

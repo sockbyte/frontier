@@ -30,8 +30,8 @@ lune run serve-all                        # every place, each on its own port
 lune run serve-all main Voyage            # only some places
 ```
 
-Models that code uses are in `assets/`, which ends up in `ReplicatedStorage.Assets`.
-Maps and lighting stay in the Studio/published place.
+Models that code uses are in `ReplicatedStorage.Assets` in Studio, which every place needs a copy of.
+Like maps and lighting, they stay in the Studio/published place.
 
 Shared code ships to every place without republishing them; see
 [Releasing shared code](docs/GUIDE.md#7-testing-and-releasing).

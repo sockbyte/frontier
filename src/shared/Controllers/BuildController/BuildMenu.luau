@@ -1,5 +1,5 @@
 --!strict
--- Build mode's catalog and tools, and who the captain lets build.
+-- Build mode's catalog, its tools above the hotbar, and who the captain lets build.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -13,6 +13,7 @@ local Children = Fusion.Children
 
 -- What to draw on the tabs. Others get their first part.
 local TAB_ICONS: { [string]: string } = { Wood = "Log" }
+local TOOL_SIZE = UDim2.fromOffset(52, 52)
 
 type Scope = Fusion.Scope<typeof(Fusion)>
 type Use = (any) -> any -- Fusion's own type trips up the checker
@@ -22,6 +23,7 @@ export type State = {
 	Ship: Fusion.Value<Grid.Ship?>, -- The one the player is standing on
 	CanBuild: Fusion.Value<boolean>, -- Otherwise they can only place what they carry
 	IsBuilding: Fusion.Value<boolean>,
+	IsCatalogOpen: Fusion.Value<boolean>,
 	Selected: Fusion.Value<string?>, -- A name from PartDefs, or BuildMenu.Remove
 	Floor: Fusion.Value<number>,
 	Height: Fusion.Value<number>, -- Which of the selected part's heights
@@ -31,6 +33,8 @@ export type State = {
 
 type Actions = {
 	Select: (name: string) -> (),
+	ToggleCatalog: () -> (),
+	ToggleRemove: () -> (),
 	Rotate: () -> (),
 	NextHeight: () -> (),
 	NextFloor: () -> (),
@@ -40,6 +44,15 @@ type Actions = {
 local BuildMenu = {}
 
 BuildMenu.Remove = "Remove"
+
+-- By the action they're for
+BuildMenu.Keys = {
+	ToggleCatalog = Enum.KeyCode.Q,
+	ToggleRemove = Enum.KeyCode.X,
+	Rotate = Enum.KeyCode.R,
+	NextHeight = Enum.KeyCode.T,
+	NextFloor = Enum.KeyCode.F,
+} :: { [string]: Enum.KeyCode }
 
 type Section = { Name: string, Parts: { string } }
 type Tab = { Name: string, Sections: { Section } }
@@ -67,26 +80,43 @@ for _, name in names do
 	table.insert(section.Parts, name)
 end
 
--- A small picture of a log beside or above a number.
-local function wood(scope: Scope, props: Props, direction: Enum.FillDirection, amount: any): Frame
-	props.AutomaticSize = Enum.AutomaticSize.XY
-	props.BackgroundTransparency = 1
-	props[Children] = {
-		scope:New("UIListLayout")({
-			FillDirection = direction,
-			HorizontalAlignment = Enum.HorizontalAlignment.Center,
-			VerticalAlignment = Enum.VerticalAlignment.Center,
-			SortOrder = Enum.SortOrder.LayoutOrder,
-			Padding = UDim.new(0, if direction == Enum.FillDirection.Horizontal then 5 else 0),
-		}),
-		scope:New("Frame")({
-			Size = UDim2.fromOffset(24, 24),
-			BackgroundTransparency = 1,
-			[Children] = UI.Icon(scope, "Log"),
-		}),
-		UI.Label(scope, { LayoutOrder = 1, TextSize = 15, Text = amount }),
-	}
-	return scope:New("Frame")(props) :: Frame
+-- What drawing the selected part costs in wood, or a typical one until they draw.
+local function getCost(use: Use, state: State): number?
+	local def = PartDefs[use(state.Selected) or ""]
+	return if def then use(state.Cost) or def.Cost.Wood else nil
+end
+
+local function canRotate(use: Use, state: State): boolean
+	local selected = use(state.Selected)
+	local def = PartDefs[selected or ""]
+	if not def then
+		return selected == nil -- They may be moving something
+	end
+	local isSlope = def.Drawn == "Area" and def.Heights ~= nil and def.Heights[use(state.Height)] > 0
+	return def.Size ~= nil or def.IsTriangle == true or isSlope
+end
+
+-- A small picture beside a number.
+local function stat(scope: Scope, order: number, picture: string, amount: any): Frame
+	return scope:New("Frame")({
+		LayoutOrder = order,
+		AutomaticSize = Enum.AutomaticSize.XY,
+		BackgroundTransparency = 1,
+		[Children] = {
+			scope:New("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				Padding = UDim.new(0, 5),
+			}),
+			scope:New("Frame")({
+				Size = UDim2.fromOffset(24, 24),
+				BackgroundTransparency = 1,
+				[Children] = UI.Icon(scope, picture),
+			}),
+			UI.Label(scope, { LayoutOrder = 1, TextSize = 15, Text = amount }),
+		} :: any,
+	}) :: Frame
 end
 
 local function tile(scope: Scope, state: State, actions: Actions, name: string, order: number): Frame
@@ -120,12 +150,9 @@ end
 local function getStats(scope: Scope, state: State, name: string): any
 	local slots = PartDefs[name].Slots
 	local cost = scope:Computed(function(use: Use)
-		return tostring(use(state.Cost) or PartDefs[name].Cost.Wood)
+		return getCost(use, state) or 0
 	end)
-	return {
-		wood(scope, {}, Enum.FillDirection.Horizontal, cost),
-		slots and UI.Label(scope, { LayoutOrder = 1, Size = UDim2.fromOffset(0, 24), Text = `🎒 {slots}` }),
-	}
+	return { stat(scope, 1, "Log", cost), slots and stat(scope, 2, "Backpack", slots) }
 end
 
 local function catalog(scope: Scope, state: State, actions: Actions, isShown: any): Frame
@@ -162,61 +189,86 @@ local function catalog(scope: Scope, state: State, actions: Actions, isShown: an
 	return UI.Window(scope, isShown, buttons, UI.Scroll(scope, {}, sections), details)
 end
 
-local function tools(scope: Scope, state: State, actions: Actions, isOpen: any): Frame
+local function tools(scope: Scope, state: State, actions: Actions): Frame
+	local function tool(order: number, action: string, isShown: any, isSelected: any, children: any): TextButton
+		local props = { LayoutOrder = order, Size = TOOL_SIZE, Visible = isShown }
+		return UI.Slot(scope, props, BuildMenu.Keys[action].Name, isSelected, (actions :: any)[action], children)
+	end
+
+	local wood = scope:Computed(function(use: Use)
+		local ship = use(state.Ship)
+		return ship and ship.Materials.Wood or 0
+	end)
+	local cost = scope:Computed(function(use: Use)
+		local amount = getCost(use, state)
+		return if amount then `-{amount}` else ""
+	end)
 	local height = scope:Computed(function(use: Use): number?
 		local def = PartDefs[use(state.Selected) or ""]
 		return if def and def.Heights then def.Heights[use(state.Height)] else nil
 	end)
-	return UI.Bar(scope, { LayoutOrder = 2 }, Enum.FillDirection.Vertical, {
-		wood(
-			scope,
-			{ Size = UDim2.fromOffset(UI.ToolSize, UI.ToolSize), Visible = state.CanBuild },
-			Enum.FillDirection.Vertical,
-			scope:Computed(function(use: Use)
-				local ship = use(state.Ship)
-				return tostring(ship and ship.Materials.Wood or 0)
-			end)
-		),
-		UI.Tool(scope, {
-			LayoutOrder = 1,
-			TextSize = 30,
-			Visible = state.CanBuild,
-			Text = scope:Computed(function(use: Use)
-				return if use(isOpen) then "‹" else "›"
-			end),
-		}, function()
-			isOpen:set(not Fusion.peek(isOpen))
-		end),
-		UI.Tool(
-			scope,
-			{ LayoutOrder = 2, Text = "🗑", TextSize = 22, Visible = state.CanBuild },
-			function()
-				actions.Select(BuildMenu.Remove)
-			end,
-			scope:Computed(function(use: Use)
-				return use(state.Selected) == BuildMenu.Remove
-			end)
-		),
-		UI.Tool(scope, { LayoutOrder = 3, Text = "⤵", TextSize = 24 }, actions.Rotate),
-		UI.Tool(scope, {
-			LayoutOrder = 4,
-			TextSize = 18,
-			Visible = scope:Computed(function(use: Use)
-				return use(height) ~= nil
-			end),
-			Text = scope:Computed(function(use: Use)
-				return `↕{use(height) or ""}`
-			end),
-		}, actions.NextHeight),
-		UI.Tool(scope, {
-			LayoutOrder = 5,
-			TextSize = 18,
-			Text = scope:Computed(function(use: Use)
-				local floor = use(state.Floor)
-				return if floor == 0 then "B" else tostring(floor)
-			end),
-		}, actions.NextFloor),
-	})
+	return scope:New("Frame")({
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -UI.Margin - UI.HotbarHeight - UI.Gap),
+		AutomaticSize = Enum.AutomaticSize.XY,
+		BackgroundTransparency = 1,
+		Visible = state.IsBuilding,
+		[Children] = {
+			UI.List(scope, Enum.FillDirection.Horizontal, UI.Gap),
+			UI.Slot(
+				scope,
+				{ LayoutOrder = 1, Size = TOOL_SIZE, AutoButtonColor = false, Visible = state.CanBuild },
+				cost,
+				false,
+				nil,
+				{ UI.Icon(scope, "Log"), UI.Count(scope, wood) }
+			),
+			tool(2, "ToggleCatalog", state.CanBuild, state.IsCatalogOpen, UI.Glyph(scope, "four-squares-grid")),
+			tool(
+				3,
+				"ToggleRemove",
+				state.CanBuild,
+				scope:Computed(function(use: Use)
+					return use(state.Selected) == BuildMenu.Remove
+				end),
+				UI.Glyph(scope, "trash-can")
+			),
+			tool(4, "Rotate", true, false, {
+				UI.Glyph(scope, "arrow-spin-clockwise"),
+				UI.Shade(
+					scope,
+					scope:Computed(function(use: Use)
+						return not canRotate(use, state)
+					end)
+				),
+			}),
+			tool(5, "NextHeight", state.CanBuild, false, {
+				UI.Glyph(scope, "dual-arrows-vertical"),
+				UI.Count(
+					scope,
+					scope:Computed(function(use: Use)
+						return use(height) or ""
+					end)
+				),
+				UI.Shade(
+					scope,
+					scope:Computed(function(use: Use)
+						return use(height) == nil
+					end)
+				),
+			}),
+			tool(6, "NextFloor", true, false, {
+				UI.Glyph(scope, "three-stacked-squares-tilted"),
+				UI.Count(
+					scope,
+					scope:Computed(function(use: Use)
+						local floor = use(state.Floor)
+						return if floor == 0 then "B" else floor
+					end)
+				),
+			}),
+		} :: any,
+	}) :: Frame
 end
 
 local function permissions(scope: Scope, state: State, actions: Actions): Frame
@@ -254,17 +306,16 @@ local function permissions(scope: Scope, state: State, actions: Actions): Frame
 end
 
 function BuildMenu.Create(scope: Scope, state: State, actions: Actions): ()
-	local isOpen = scope:Value(true)
 	local isShown = scope:Computed(function(use: Use)
-		return use(isOpen) and use(state.IsBuilding) and use(state.CanBuild)
+		return use(state.IsCatalogOpen) and use(state.IsBuilding) and use(state.CanBuild)
 	end)
 
 	UI.Screen(scope, "Build", {
 		UI.Dock(scope, state.IsBuilding, {
 			catalog(scope, state, actions, isShown),
-			tools(scope, state, actions, isOpen),
 			permissions(scope, state, actions),
 		}),
+		tools(scope, state, actions),
 	})
 end
 

@@ -1,5 +1,6 @@
 --!strict
 -- Sells loot at any part tagged "Market", and splits the money between whoever found it.
+-- There are none right now, so nothing can be sold.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

@@ -1,5 +1,5 @@
 --!strict
--- A pier with a market stall, far from the map, for testing. Not used once the map has parts tagged "Dock".
+-- A pier, far from the map, for testing. Not used once the map has parts tagged "Dock".
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -43,15 +43,6 @@ function PlaceholderPier:Start(): ()
 		dock.CanCollide = false
 		dock.CanQuery = false
 		dock:AddTag("Dock")
-	end
-
-	if #CollectionService:GetTagged("Market") == 0 then
-		local red = Color3.fromRGB(150, 62, 58)
-		local counter = createPart(pier, Vector3.new(8, 3, 2), CFrame.new(0, TOP + 1.5, 5), wood)
-		counter:AddTag("Market")
-		createPart(pier, Vector3.new(0.5, 9, 0.5), CFrame.new(-4, TOP + 4.5, 3), wood)
-		createPart(pier, Vector3.new(0.5, 9, 0.5), CFrame.new(4, TOP + 4.5, 3), wood)
-		createPart(pier, Vector3.new(10, 0.5, 6), CFrame.new(0, TOP + 9, 5), red)
 	end
 
 	pier.Parent = workspace

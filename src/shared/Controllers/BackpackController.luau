@@ -263,10 +263,7 @@ local function createMenu(data: Replion.ClientReplion): ()
 		local current = use(focused)
 		return current and current.Item
 	end)
-	local details = UI.Details(scope, item, function(scope: Scope, name: string): any
-		local def = ItemDefs[name]
-		return if def and def.Value > 0 then UI.Label(scope, { Text = `🌙 {def.Value}` }) else nil
-	end)
+	local details = UI.Details(scope, item)
 
 	UI.Screen(scope, MENU, {
 		UI.Dock(scope, isOpen, {
