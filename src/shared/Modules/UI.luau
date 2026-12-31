@@ -24,7 +24,7 @@ local FULL_SIZE = Vector2.new(1120, 500) -- Screens smaller than this get smalle
 local LARGE_SIZE = Vector2.new(1920, 1080) -- And ones larger than this get larger menus
 local MIN_SCALE = 0.6
 local WINDOW_SIZE = Vector2.new(382, 720) -- At most, which fits four tiles in a row
-local OUTLINE = 0.015 -- Of a picture's size
+local OUTLINE = 0.01 -- Of a picture's size
 local DRAG_SIZE = 56
 local DRAG_DISTANCE = 6 -- Less than this is a click
 
