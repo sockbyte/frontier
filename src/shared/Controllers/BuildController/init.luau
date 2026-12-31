@@ -80,6 +80,9 @@ end
 
 local function setFloor(floor: number): ()
 	drawingFrom = nil
+	if (floor == 0) ~= (peek(state.Floor) == 0) then
+		state.Height:set(1) -- Other heights fit in the hold
+	end
 	state.Floor:set(floor)
 	Preview.ShowGrid(Ships.Get(captainId :: number) :: Model, (peek(state.Ship) :: Grid.Ship).Class, floor)
 end
@@ -140,9 +143,11 @@ local function rotate(): ()
 end
 
 local function nextHeight(): ()
-	local def = PartDefs[peek(state.Selected) or ""]
-	if def and def.Heights then
-		state.Height:set(peek(state.Height) % #def.Heights + 1)
+	local selected = peek(state.Selected)
+	local heights = PartDefs[selected or ""]
+		and Grid.GetHeights((peek(state.Ship) :: Grid.Ship).Class, selected, peek(state.Floor))
+	if heights then
+		state.Height:set(peek(state.Height) % #heights + 1)
 	end
 end
 
@@ -219,7 +224,8 @@ local function aimDrawing(ship: Model, data: Grid.Ship, ray: Ray, name: string):
 		end
 	end
 
-	local height = if def.Heights then def.Heights[peek(state.Height)] else 0
+	local heights = Grid.GetHeights(data.Class, name, floor)
+	local height = if heights then heights[peek(state.Height)] else 0
 	local part = Grid.Draw(name, from, corner, floor, height, rotation)
 	local isAllowed = Grid.CanPlace(data, part) and Grid.CanAfford(data, Grid.GetCost(part))
 	Preview.ShowPart(ship, data, part, isAllowed)

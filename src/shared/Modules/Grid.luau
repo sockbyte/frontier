@@ -373,6 +373,21 @@ function Grid.GetCost(part: Part): { [string]: number }
 	return cost
 end
 
+-- The heights something can be drawn with on a floor, starting with the usual one. Nil if it has none.
+function Grid.GetHeights(class: string, name: string, floor: number): { number }?
+	local heights = PartDefs[name].Heights
+	if not heights or floor > 0 then
+		return heights
+	end
+	local fitting = {}
+	for _, height in heights do
+		if height <= ShipDefs[class].Hold.Depth then
+			table.insert(fitting, height)
+		end
+	end
+	return fitting
+end
+
 -- Whether the ship has the materials for something.
 function Grid.CanAfford(ship: Ship, cost: { [string]: number }): boolean
 	for material, amount in cost do

@@ -139,7 +139,7 @@ Inspired by Lithmere's open-water travel, with a seamless visual arrival at the 
   - The wood is dark, with lighter floors and reddish roofs.
   - Ships can have several floors, set per hull. The starter hull supports 2.
   - Each hull's grid follows the shape of its deck. The masts, the wheel and the hatch take up their squares, and the raised bow is kept free for spawning.
-  - The hold below deck can be built in too, and is just high enough to stand in. A ladder leads down through the hatch, and the deck is hidden for whoever's below it.
+  - The hold below deck can be built in too, and is just high enough to stand in. Only heights that fit are offered there, starting with the full height of the hold. A ladder leads down through the hatch, and the deck is hidden for whoever's below it.
   - Part of the hold is reserved for the wood pallet. Logs go there by themselves when whoever carries them comes aboard, and its menu lets the crew take them back out.
   - If a hull or the rules change, ships that no longer fit are taken apart: materials are refunded, and chests and items are moved to where there's room.
   - Trusses are columns that players can climb.

@@ -26,7 +26,7 @@ export type State = {
 	IsCatalogOpen: Fusion.Value<boolean>,
 	Selected: Fusion.Value<string?>, -- A name from PartDefs, or BuildMenu.Remove
 	Floor: Fusion.Value<number>,
-	Height: Fusion.Value<number>, -- Which of the selected part's heights
+	Height: Fusion.Value<number>, -- Which of the selected part's heights (see Grid.GetHeights)
 	Cost: Fusion.Value<number?>, -- Of what's being drawn
 	Crew: Fusion.Value<{ number }>, -- UserIds whose permission the player can change
 }
@@ -86,13 +86,19 @@ local function getCost(use: Use, state: State): number?
 	return if def then use(state.Cost) or def.Cost.Wood else nil
 end
 
+local function getHeight(use: Use, state: State): number?
+	local ship, selected = use(state.Ship), use(state.Selected)
+	local heights = ship and PartDefs[selected or ""] and Grid.GetHeights(ship.Class, selected, use(state.Floor))
+	return if heights then heights[use(state.Height)] else nil
+end
+
 local function canRotate(use: Use, state: State): boolean
 	local selected = use(state.Selected)
 	local def = PartDefs[selected or ""]
 	if not def then
 		return selected == nil -- They may be moving something
 	end
-	local isSlope = def.Drawn == "Area" and def.Heights ~= nil and def.Heights[use(state.Height)] > 0
+	local isSlope = def.Drawn == "Area" and (getHeight(use, state) or 0) > 0
 	return def.Size ~= nil or def.IsTriangle == true or isSlope
 end
 
@@ -203,9 +209,8 @@ local function tools(scope: Scope, state: State, actions: Actions): Frame
 		local amount = getCost(use, state)
 		return if amount then `-{amount}` else ""
 	end)
-	local height = scope:Computed(function(use: Use): number?
-		local def = PartDefs[use(state.Selected) or ""]
-		return if def and def.Heights then def.Heights[use(state.Height)] else nil
+	local height = scope:Computed(function(use: Use)
+		return getHeight(use, state)
 	end)
 	return scope:New("Frame")({
 		AnchorPoint = Vector2.new(0.5, 1),
